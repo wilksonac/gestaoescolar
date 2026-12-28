@@ -1,0 +1,352 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model School {
+  id                  String      @id @default(cuid())
+  slug                String      @unique
+  nome                String
+  cidade              String
+  anoLetivo           String      @default("2026")
+  bimestreAtual       String      @default("2º Bimestre")
+  planPreset          String      @default("completo")
+  enabledModules      String
+  studentLimit        Int         @default(300)
+  activeStudentsCount Int         @default(0)
+  limitPolicy         String      @default("alert")
+  whatsappQuota       Int         @default(1000)
+  customDomain        String?     @unique
+  logoUrl             String?
+  primaryColor        String      @default("#4f46e5")
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+  classrooms          Classroom[]
+  students            Student[]
+  teachers            Teacher[]
+  attendanceRecords   AttendanceRecord[]
+  gradeRecords        GradeRecord[]
+  invoices            Invoice[]
+  announcements       Announcement[]
+  whatsappRules       WhatsappRule[]
+  whatsappLogs        WhatsappLog[]
+  calendarEvents      CalendarEvent[]
+  occurrences         StudentOccurrence[]
+  users               User[]
+  auditLogs           AuditLog[]
+}
+
+model Classroom {
+  id                 String    @id @default(cuid())
+  schoolId           String
+  school             School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  nome               String
+  etapa              String    @default("fund1") // infantil | fund1 | fund2 | medio
+  serie              String
+  turno              String    @default("Manhã") // Manhã | Tarde | Integral | Noite
+  anoLetivo          String    @default("2026")
+  capacidade         Int       @default(25)
+  teachingModel      String    @default("polivalente") // polivalente (1 prof até 5º) | disciplinas (vários profs 6º+)
+  regentTeacherName  String?
+  subjectAssignments String    @default("[]") // JSON: [{ disciplina: string, professor: string }]
+  students           Student[]
+  attendanceRecords  AttendanceRecord[]
+  gradeRecords       GradeRecord[]
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([schoolId])
+}
+
+model Student {
+  id                     String     @id @default(cuid())
+  schoolId               String
+  school                 School     @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  classroomId            String?
+  classroom              Classroom? @relation(fields: [classroomId], references: [id], onDelete: SetNull)
+  matricula              String
+  nome                   String
+  dataNascimento         String?
+  status                 String     @default("ativo") // ativo | inativo | transferido
+  observacoes            String?
+  guardianName           String
+  guardianRelation       String     @default("Mãe")
+  guardianPhone          String
+  guardianEmail          String?
+  sameFinancialGuardian  Boolean    @default(true)
+  financialGuardianName  String?
+  financialGuardianCpf   String?
+  financialGuardianPhone String?
+  attendanceRecords      AttendanceRecord[]
+  gradeRecords           GradeRecord[]
+  invoices               Invoice[]
+  announcementResponses  AnnouncementResponse[]
+  occurrences            StudentOccurrence[]
+  users                  User[]
+  createdAt              DateTime   @default(now())
+  updatedAt              DateTime   @updatedAt
+
+  @@unique([schoolId, matricula])
+  @@index([schoolId])
+  @@index([classroomId])
+}
+
+model Teacher {
+  id           String   @id @default(cuid())
+  schoolId     String
+  school       School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  nome         String
+  email        String?
+  telefone     String?
+  formacao     String?
+  tipoAtuacao  String   @default("polivalente") // polivalente | disciplinas | ambos
+  disciplinas  String   @default("[]") // JSON: string[]
+  cargaHoraria Int      @default(20)
+  status       String   @default("ativo") // ativo | afastado | inativo
+  observacoes  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([schoolId])
+}
+
+model AttendanceRecord {
+  id          String    @id @default(cuid())
+  schoolId    String
+  school      School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  classroomId String
+  classroom   Classroom @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  studentId   String
+  student     Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  date        String    // YYYY-MM-DD
+  disciplina  String    @default("Geral")
+  status      String    @default("presente") // presente | falta | justificada
+  observacao  String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([classroomId, studentId, date, disciplina])
+  @@index([schoolId])
+  @@index([classroomId, date])
+  @@index([studentId])
+}
+
+model GradeRecord {
+  id          String    @id @default(cuid())
+  schoolId    String
+  school      School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  classroomId String
+  classroom   Classroom @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  studentId   String
+  student     Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  bimestre    String    @default("2º Bimestre")
+  disciplina  String    @default("Geral")
+  nota1       Float?
+  nota2       Float?
+  recuperacao Float?
+  media       Float?
+  observacao  String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([classroomId, studentId, bimestre, disciplina])
+  @@index([schoolId])
+  @@index([classroomId, bimestre])
+  @@index([studentId])
+}
+
+model Invoice {
+  id             String   @id @default(cuid())
+  schoolId       String
+  school         School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  studentId      String
+  student        Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  competencia    String   // YYYY-MM
+  descricao      String
+  valor          Float
+  desconto       Float    @default(0)
+  valorFinal     Float
+  vencimento     String   // YYYY-MM-DD
+  status         String   @default("pendente") // pago | pendente | atrasado | cancelado
+  formaPagamento String?  // pix | boleto | cartao | dinheiro
+  pagoEm         String?  // YYYY-MM-DD
+  pixCopiaECola  String?
+  observacao     String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([schoolId, competencia])
+  @@index([studentId])
+  @@index([status])
+}
+
+model Announcement {
+  id                  String                 @id @default(cuid())
+  schoolId            String
+  school              School                 @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  titulo              String
+  conteudo            String
+  tipo                String                 @default("comunicado") // comunicado | autorizacao
+  urgente             Boolean                @default(false)
+  canal               String                 @default("Portal + WhatsApp")
+  targetClassroomId   String?
+  targetClassroomName String?
+  eventDate           String?                // YYYY-MM-DD
+  createdBy           String                 @default("Direção Pedagógica")
+  responses           AnnouncementResponse[]
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+
+  @@index([schoolId])
+  @@index([schoolId, tipo])
+}
+
+model AnnouncementResponse {
+  id             String       @id @default(cuid())
+  announcementId String
+  announcement   Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  studentId      String
+  student        Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  readAt         DateTime?
+  authStatus     String?      // autorizado | recusado
+  signedBy       String?
+  signedAt       DateTime?
+  observacao     String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([announcementId, studentId])
+  @@index([announcementId])
+  @@index([studentId])
+}
+
+model WhatsappRule {
+  id         String   @id @default(cuid())
+  schoolId   String
+  school     School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  code       String   // D-3 | D0 | D+3 | D+7
+  titulo     String
+  ativo      Boolean  @default(true)
+  diasOffset Int      @default(0)
+  template   String
+  categoria  String   @default("Utilidade")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([schoolId, code])
+  @@index([schoolId])
+}
+
+model WhatsappLog {
+  id            String   @id @default(cuid())
+  schoolId      String
+  school        School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  invoiceId     String?
+  studentName   String
+  recipientName String
+  phone         String
+  ruleCode      String
+  message       String
+  status        String   @default("entregue") // entregue | lido | falha
+  createdAt     DateTime @default(now())
+
+  @@index([schoolId])
+  @@index([schoolId, createdAt])
+}
+
+model CalendarEvent {
+  id        String   @id @default(cuid())
+  schoolId  String
+  school    School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  titulo    String
+  data      String   // YYYY-MM-DD
+  horario   String?
+  tipo      String   @default("evento") // pedagogico | financeiro | reuniao | evento | feriado
+  detalhe   String?
+  publico   String   @default("Todas as turmas")
+  createdBy String   @default("Direção Pedagógica")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([schoolId, data])
+}
+
+model StudentOccurrence {
+  id              String   @id @default(cuid())
+  schoolId        String
+  school          School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  studentId       String
+  student         Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  classroomId     String?
+  teacherName     String
+  tipo            String   @default("recado") // elogio | atencao | ocorrencia | recado
+  titulo          String
+  descricao       String
+  data            String   // YYYY-MM-DD
+  visibleToFamily Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([schoolId, data])
+  @@index([studentId])
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  nome          String
+  cargo         String?
+  passwordHash       String
+  mustChangePassword Boolean   @default(false)
+  role               String    // admin | direcao | professor | responsavel
+  isSchoolAdmin Boolean   @default(false)
+  permissions   String    @default("[]") // JSON: StaffPermission[]
+  schoolId      String?
+  school        School?   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  studentId     String?
+  student       Student?  @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  ativo         Boolean   @default(true)
+  sessions      Session[]
+  auditLogs     AuditLog[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([schoolId])
+  @@index([role])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  schoolId   String?
+  school     School?  @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action     String
+  resource   String
+  resourceId String?
+  details    String?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  @@index([schoolId, createdAt])
+  @@index([userId, createdAt])
+  @@index([action])
+}
