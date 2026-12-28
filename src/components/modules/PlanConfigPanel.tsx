@@ -156,7 +156,7 @@ export function PlanConfigPanel() {
         <div>
           <div className="inline-flex items-center gap-2 rounded-full bg-slate-900 px-3 py-1 text-xs font-bold text-white">
             <SlidersHorizontal className="h-3.5 w-3.5 text-indigo-300" />
-            <span>Acesso Exclusivo do Operador Técnico • Banco SQLite Ativo</span>
+            <span>Acesso Exclusivo do Operador Técnico • Banco PostgreSQL Ativo</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-950 mt-2 tracking-tight">
             Perfis de Implementação, Porte & Módulos
@@ -389,7 +389,7 @@ export function PlanConfigPanel() {
           </div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800 border border-emerald-200">
             <Database className="h-3.5 w-3.5" />
-            <span>{savingSchool ? "Salvando..." : "Persistido em SQLite"}</span>
+            <span>{savingSchool ? "Salvando..." : "Persistido em PostgreSQL"}</span>
           </span>
         </div>
 

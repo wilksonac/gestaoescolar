@@ -134,8 +134,12 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
       const res = await fetch("/api/schools", { cache: "no-store" });
       if (!res.ok) return;
       const data = await res.json();
-      if (Array.isArray(data.schools) && data.schools.length > 0) {
+      if (Array.isArray(data.schools)) {
         setSchools(data.schools);
+        if (data.schools.length === 0) {
+          setActiveSchoolId("");
+          return;
+        }
         if (data.lockedByDomain && data.matchedSchoolId) {
           setLockedByDomain(true);
           setActiveDomain(data.activeDomain ?? null);
@@ -345,11 +349,14 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       const data = await res.json();
-      setSchools((prev) => [...prev, data.school]);
+      setSchools((prev) => [
+        ...prev.filter((s) => s.id !== "fallback"),
+        data.school,
+      ]);
       setActiveSchoolId(data.school.id);
       showToast(
         `Escola "${data.school.nome}" criada`,
-        "Salva no banco SQLite com os módulos selecionados."
+        "Salva no banco de dados com os módulos selecionados."
       );
     } finally {
       setSavingSchool(false);
