@@ -17,6 +17,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useRole } from "@/context/RoleContext";
+import { StudentReportCardModal } from "@/components/modules/StudentReportCardModal";
 import {
   AttendanceRecordDto,
   AttendanceStatus,
@@ -88,8 +89,9 @@ export function ProfessorModule() {
   const [selectedSlotKey, setSelectedSlotKey] = useState<string>("");
 
   // Dashboard summaries
-  const [overallFreqPct, setOverallFreqPct] = useState<number>(95);
+  const [overallFreqPct, setOverallFreqPct] = useState<number | null>(null);
   const [overallAvgGrade, setOverallAvgGrade] = useState<number | null>(null);
+  const [reportCardStudentId, setReportCardStudentId] = useState<string | null>(null);
 
   // Attendance state
   const [attendanceDate, setAttendanceDate] = useState<string>(getLatestWeekdayIso);
@@ -143,9 +145,11 @@ export function ProfessorModule() {
       }
       if (attSumRes.status === "fulfilled" && attSumRes.value.ok) {
         const d = await attSumRes.value.json();
-        if (d.summary?.overallFrequencyPct !== undefined) {
-          setOverallFreqPct(d.summary.overallFrequencyPct);
-        }
+        setOverallFreqPct(
+          typeof d.summary?.overallFrequencyPct === "number"
+            ? d.summary.overallFrequencyPct
+            : null
+        );
       }
       if (grdSumRes.status === "fulfilled" && grdSumRes.value.ok) {
         const d = await grdSumRes.value.json();
@@ -422,6 +426,20 @@ export function ProfessorModule() {
       }
       setAttendanceStats(nextStats);
 
+      // Refresh summary KPIs so "Minhas Turmas" updates immediately without F5
+      fetch(`/api/schools/${activeSchool.id}/attendance`, { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d?.summary) {
+            setOverallFreqPct(
+              typeof d.summary.overallFrequencyPct === "number"
+                ? d.summary.overallFrequencyPct
+                : null
+            );
+          }
+        })
+        .catch(() => {});
+
       showToast(
         "Chamada registrada",
         `Frequência de ${activeSlot.classroom.nome} (${attendanceDate}) salva com sucesso.`
@@ -516,6 +534,20 @@ export function ProfessorModule() {
         showToast("Erro ao salvar notas", data.error ?? "Tente novamente.");
         return;
       }
+
+      // Refresh summary average so "Minhas Turmas" updates immediately without F5
+      const activeBim = normalizeBimestre(activeSchool.bimestreAtual);
+      fetch(
+        `/api/schools/${activeSchool.id}/grades?bimestre=${encodeURIComponent(activeBim)}`,
+        { cache: "no-store" }
+      )
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d?.summary !== undefined) {
+            setOverallAvgGrade(d.summary.overallAverage ?? null);
+          }
+        })
+        .catch(() => {});
 
       showToast(
         "Notas salvas",
@@ -682,12 +714,11 @@ export function ProfessorModule() {
                 <GraduationCap className="h-4 w-4 text-emerald-600" />
               </div>
               <p className="text-2xl font-extrabold text-slate-950 mt-2">
-                {teacherSlots.length}
+                {new Set(teacherSlots.map((s) => s.classroom.id)).size}
               </p>
               <p className="text-[11px] font-semibold text-slate-600 mt-1">
-                {currentTeacher?.tipoAtuacao === "polivalente"
-                  ? "Regência polivalente"
-                  : "Aulas por disciplina"}
+                {teacherSlots.length}{" "}
+                {teacherSlots.length === 1 ? "disciplina/alocação" : "disciplinas/alocações"}
               </p>
             </div>
 
@@ -714,10 +745,14 @@ export function ProfessorModule() {
                 <ClipboardCheck className="h-4 w-4 text-emerald-600" />
               </div>
               <p className="text-2xl font-extrabold text-slate-950 mt-2">
-                {overallFreqPct.toFixed(1).replace(".", ",")}%
+                {overallFreqPct !== null
+                  ? `${overallFreqPct.toFixed(1).replace(".", ",")}%`
+                  : "—"}
               </p>
               <p className="text-[11px] font-semibold text-slate-600 mt-1">
-                Calculada a partir das chamadas salvas
+                {overallFreqPct !== null
+                  ? "Calculada a partir das chamadas salvas"
+                  : "Sem chamadas registradas ainda"}
               </p>
             </div>
 
@@ -959,9 +994,19 @@ export function ProfessorModule() {
                             {stats ? ` (${stats.absentCount} faltas)` : ""}
                           </span>
                         </div>
-                        <p className="text-xs text-slate-500 mt-0.5">
-                          Resp.: {student.guardianName} • {student.guardianPhone}
-                        </p>
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className="text-[11px] font-mono text-slate-500">
+                            Matrícula {student.matricula}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setReportCardStudentId(student.id)}
+                            className="inline-flex items-center gap-1 rounded-md bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-2 py-0.5 text-[11px] font-bold text-indigo-700 cursor-pointer"
+                          >
+                            <BookOpen className="h-3 w-3" />
+                            <span>Ver Boletim</span>
+                          </button>
+                        </div>
                       </div>
 
                       <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 w-full lg:w-auto">
@@ -1262,6 +1307,15 @@ export function ProfessorModule() {
             )}
           </div>
         </div>
+      )}
+      {reportCardStudentId && (
+        <StudentReportCardModal
+          schoolId={activeSchool.id}
+          schoolName={activeSchool.nome}
+          anoLetivo={activeSchool.anoLetivo}
+          studentId={reportCardStudentId}
+          onClose={() => setReportCardStudentId(null)}
+        />
       )}
     </div>
   );

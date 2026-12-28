@@ -68,8 +68,23 @@ export async function GET(
       orderBy: [{ status: "asc" }, { nome: "asc" }],
     });
 
+    const isProfessor = access.user.role === "professor";
     return NextResponse.json({
-      students: students.map(serializeStudent),
+      students: students.map((row) => {
+        const dto = serializeStudent(row);
+        if (isProfessor) {
+          return {
+            ...dto,
+            guardianName: "",
+            guardianPhone: "",
+            guardianEmail: null,
+            financialGuardianName: null,
+            financialGuardianCpf: null,
+            financialGuardianPhone: null,
+          };
+        }
+        return dto;
+      }),
     });
   } catch (error) {
     console.error("GET /api/schools/[id]/students error:", error);

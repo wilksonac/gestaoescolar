@@ -69,10 +69,16 @@ export function StudentReportCardModal({
     };
   }, [schoolId, studentId, initialData]);
 
-  // Organize grades by disciplina -> bimestre -> entry
+  // Organize grades by disciplina -> bimestre -> entry (always includes curriculum subjects)
   const subjectRows = useMemo(() => {
     if (!data) return [];
     const bySubject = new Map<string, Map<string, StudentGradeEntry>>();
+
+    for (const subj of data.curriculumSubjects ?? []) {
+      if (subj && !bySubject.has(subj)) {
+        bySubject.set(subj, new Map<string, StudentGradeEntry>());
+      }
+    }
 
     for (const g of data.grades) {
       const subj = g.disciplina || "Geral";

@@ -252,10 +252,16 @@ export function GuardianPortalModule() {
     return families.find((f) => f.key === key) ?? families[0] ?? null;
   }, [families, currentStudent]);
 
-  // Organize grades by disciplina -> bimestre -> entry
+  // Organize grades by disciplina -> bimestre -> entry (always includes all curriculum subjects)
   const subjectRows = useMemo(() => {
     if (!performance) return [];
     const bySubject = new Map<string, Map<string, StudentGradeEntry>>();
+
+    for (const subj of performance.curriculumSubjects ?? []) {
+      if (subj && !bySubject.has(subj)) {
+        bySubject.set(subj, new Map<string, StudentGradeEntry>());
+      }
+    }
 
     for (const g of performance.grades) {
       const subj = g.disciplina || "Geral";
@@ -353,7 +359,7 @@ export function GuardianPortalModule() {
     popupItems.length > 0;
 
   const closeNoticePopup = (persistAll?: boolean) => {
-    const shouldPersist = persistAll ?? dontShowAgainChecked;
+    const shouldPersist = persistAll ?? true;
     if (shouldPersist && dismissedStorageKey && popupItems.length > 0) {
       const nextIds = Array.from(
         new Set([...storedDismissedIds, ...popupItems.map((i) => i.uid)])

@@ -97,14 +97,15 @@ export async function GET(
       : announcements;
 
     const result: AnnouncementRecord[] = filteredAnnouncements.map((a) => {
+      const hasFrozenSnapshot = a.responses.length > 0;
       const recipients = a.targetClassroomId
         ? activeStudents.filter((s) => s.classroomId === a.targetClassroomId)
         : activeStudents;
       const recipientIds = new Set(recipients.map((r) => r.id));
 
-      const validResponses = a.responses.filter((r) =>
-        recipientIds.has(r.studentId)
-      );
+      const validResponses = hasFrozenSnapshot
+        ? a.responses
+        : a.responses.filter((r) => recipientIds.has(r.studentId));
       const readCount = validResponses.filter((r) => r.readAt !== null).length;
       const authorizedCount = validResponses.filter(
         (r) => r.authStatus === "autorizado"
@@ -112,7 +113,9 @@ export async function GET(
       const declinedCount = validResponses.filter(
         (r) => r.authStatus === "recusado"
       ).length;
-      const totalRecipients = recipients.length;
+      const totalRecipients = hasFrozenSnapshot
+        ? a.responses.length
+        : recipients.length;
       const pendingAuthCount =
         a.tipo === "autorizacao"
           ? Math.max(0, totalRecipients - authorizedCount - declinedCount)
@@ -205,7 +208,7 @@ export async function POST(
     const canal =
       typeof body.canal === "string" && body.canal.trim()
         ? body.canal.trim()
-        : "Portal + WhatsApp";
+        : "Portal";
 
     let targetClassroomId: string | null =
       typeof body.targetClassroomId === "string" &&
@@ -241,12 +244,30 @@ export async function POST(
           typeof body.eventDate === "string" && body.eventDate.trim()
             ? body.eventDate.trim()
             : null,
-        createdBy:
-          typeof body.createdBy === "string" && body.createdBy.trim()
-            ? body.createdBy.trim()
-            : "Direção Pedagógica",
+        createdBy: access.user.cargo
+          ? `${access.user.nome} (${access.user.cargo})`
+          : access.user.nome,
       },
     });
+
+    // Freeze recipient snapshot at publish time so future enrollments do not alter denominators
+    const targetStudents = await prisma.student.findMany({
+      where: {
+        schoolId,
+        status: "ativo",
+        ...(targetClassroomId ? { classroomId: targetClassroomId } : {}),
+      },
+      select: { id: true },
+    });
+    if (targetStudents.length > 0) {
+      await prisma.announcementResponse.createMany({
+        data: targetStudents.map((st) => ({
+          announcementId: created.id,
+          studentId: st.id,
+          readAt: null,
+        })),
+      });
+    }
 
     return NextResponse.json({ announcement: created }, { status: 201 });
   } catch (error) {

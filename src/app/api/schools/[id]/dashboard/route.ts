@@ -228,9 +228,12 @@ export async function GET(
     }
     const recentAnnouncements = announcements.map((a) => {
       const readCount = a.responses.filter((r) => r.readAt !== null).length;
-      const scopedDest = a.targetClassroomId
-        ? classroomActiveCountMap.get(a.targetClassroomId) ?? 0
-        : activeStudentsCount;
+      const scopedDest =
+        a.responses.length > 0
+          ? a.responses.length
+          : a.targetClassroomId
+          ? classroomActiveCountMap.get(a.targetClassroomId) ?? 0
+          : activeStudentsCount;
       const totalDest = Math.max(1, scopedDest);
       return {
         id: a.id,

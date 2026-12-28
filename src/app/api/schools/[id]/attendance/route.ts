@@ -84,8 +84,8 @@ export async function GET(
       const presentOrJustified = records.filter(
         (r) => r.status === "presente" || r.status === "justificada"
       ).length;
-      const overallPct =
-        total > 0 ? Math.round((presentOrJustified / total) * 1000) / 10 : 100;
+      const overallPct: number | null =
+        total > 0 ? Math.round((presentOrJustified / total) * 1000) / 10 : null;
 
       return NextResponse.json({
         summary: {

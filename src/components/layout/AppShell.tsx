@@ -112,6 +112,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   } = useRole();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
+  const [bellRead, setBellRead] = useState(false);
 
   const isAdmin = user?.role === "admin";
   const isSchoolSuperuser =
@@ -433,17 +434,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </button>
               )}
               <button
-                onClick={() =>
-                  showToast(
-                    "Central de alertas",
-                    "Confira os avisos e pendências no painel ativo."
-                  )
-                }
+                onClick={() => {
+                  setBellRead(true);
+                  const target =
+                    role === "professor"
+                      ? "ocorrencias"
+                      : isNavModuleEnabled("comunicados", activeSchool.enabledModules)
+                      ? "comunicados"
+                      : "dashboard";
+                  setActiveModule(target);
+                }}
                 className="relative rounded-xl p-2 text-slate-700 hover:bg-slate-100 hover:text-slate-950 transition-colors cursor-pointer"
                 aria-label="Notificações"
+                title="Abrir comunicados e avisos"
               >
                 <Bell className="h-5 w-5" />
-                <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-rose-600 ring-2 ring-white" />
+                {!bellRead && (
+                  <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-rose-600 ring-2 ring-white" />
+                )}
               </button>
               <div className="hidden sm:flex items-center gap-2.5 pl-2.5 border-l border-slate-300">
                 <div

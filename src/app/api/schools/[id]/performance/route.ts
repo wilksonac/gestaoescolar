@@ -10,6 +10,7 @@ import {
 import {
   requireSchoolAccess,
   resolveRequestedGuardianStudentId,
+  resolveTeacherClassroomIds,
 } from "@/lib/auth";
 
 export interface StudentGradeEntry {
@@ -42,6 +43,7 @@ export interface StudentPerformanceSummary {
   absentCount: number;
   justifiedCount: number;
   pedagogicalStatus: "atencao" | "destaque" | "regular" | "pendente";
+  curriculumSubjects?: string[];
   grades: StudentGradeEntry[];
 }
 
@@ -85,15 +87,42 @@ export async function GET(
           )
         : searchParams.get("studentId")?.trim() || null;
 
+    const isProfessor = access.user.role === "professor";
+    const allowedTeacherClassrooms = isProfessor
+      ? await resolveTeacherClassroomIds(schoolId, access.user)
+      : null;
+
     const [classrooms, students, grades, attendance] = await Promise.all([
       prisma.classroom.findMany({
-        where: { schoolId },
+        where: {
+          schoolId,
+          ...(isProfessor
+            ? {
+                id: {
+                  in:
+                    allowedTeacherClassrooms && allowedTeacherClassrooms.length > 0
+                      ? allowedTeacherClassrooms
+                      : ["__none__"],
+                },
+              }
+            : {}),
+        },
         orderBy: [{ createdAt: "asc" }],
       }),
       prisma.student.findMany({
         where: {
           schoolId,
           ...(studentIdFilter ? { id: studentIdFilter } : { status: "ativo" }),
+          ...(isProfessor
+            ? {
+                classroomId: {
+                  in:
+                    allowedTeacherClassrooms && allowedTeacherClassrooms.length > 0
+                      ? allowedTeacherClassrooms
+                      : ["__none__"],
+                },
+              }
+            : {}),
         },
         include: {
           classroom: {
@@ -103,6 +132,8 @@ export async function GET(
               etapa: true,
               serie: true,
               turno: true,
+              teachingModel: true,
+              subjectAssignments: true,
             },
           },
         },
@@ -205,13 +236,34 @@ export async function GET(
         pedagogicalStatus = "regular";
       }
 
+      let curriculumSubjects: string[] = [];
+      if (s.classroom) {
+        if (s.classroom.teachingModel === "disciplinas") {
+          try {
+            const parsed = JSON.parse(s.classroom.subjectAssignments || "[]");
+            if (Array.isArray(parsed)) {
+              curriculumSubjects = parsed
+                .map((item: { disciplina?: unknown }) =>
+                  typeof item?.disciplina === "string" ? item.disciplina.trim() : ""
+                )
+                .filter(Boolean);
+            }
+          } catch {
+            // ignore
+          }
+        }
+        if (curriculumSubjects.length === 0) {
+          curriculumSubjects = ["Geral"];
+        }
+      }
+
       return {
         studentId: s.id,
         nome: s.nome,
         matricula: s.matricula,
         status: normalizeStudentStatus(s.status),
-        guardianName: s.guardianName,
-        guardianPhone: s.guardianPhone,
+        guardianName: isProfessor ? "" : s.guardianName,
+        guardianPhone: isProfessor ? "" : s.guardianPhone,
         classroomId: s.classroom?.id ?? null,
         classroomName: s.classroom?.nome ?? null,
         etapa: s.classroom ? normalizeStage(s.classroom.etapa) : null,
@@ -225,6 +277,7 @@ export async function GET(
         absentCount,
         justifiedCount,
         pedagogicalStatus,
+        curriculumSubjects,
         grades: allStudentGrades,
       };
     });
