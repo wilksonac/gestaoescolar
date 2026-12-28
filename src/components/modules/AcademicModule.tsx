@@ -27,6 +27,7 @@ import {
 } from "@/components/auth/GeneratedCredentialsModal";
 import { StudentReportCardModal } from "@/components/modules/StudentReportCardModal";
 import { StudentCsvImportModal } from "@/components/modules/StudentCsvImportModal";
+import { formatCpfBR, formatPhoneBR, isValidPhoneBR } from "@/lib/masks";
 import {
   ClassroomRecord,
   DEFAULT_BNCC_SUBJECTS,
@@ -449,12 +450,16 @@ export function AcademicModule() {
       observacoes: s.observacoes ?? "",
       guardianName: s.guardianName,
       guardianRelation: s.guardianRelation,
-      guardianPhone: s.guardianPhone,
+      guardianPhone: formatPhoneBR(s.guardianPhone),
       guardianEmail: s.guardianEmail ?? "",
       sameFinancialGuardian: s.sameFinancialGuardian,
       financialGuardianName: s.financialGuardianName ?? "",
-      financialGuardianCpf: s.financialGuardianCpf ?? "",
-      financialGuardianPhone: s.financialGuardianPhone ?? "",
+      financialGuardianCpf: s.financialGuardianCpf
+        ? formatCpfBR(s.financialGuardianCpf)
+        : "",
+      financialGuardianPhone: s.financialGuardianPhone
+        ? formatPhoneBR(s.financialGuardianPhone)
+        : "",
     });
     setStudentModalOpen(true);
   };
@@ -469,6 +474,24 @@ export function AcademicModule() {
       showToast(
         "Campos obrigatórios",
         "Preencha nome do aluno, nome e WhatsApp do responsável."
+      );
+      return;
+    }
+    if (!isValidPhoneBR(studentForm.guardianPhone)) {
+      showToast(
+        "Telefone inválido",
+        "Informe o WhatsApp do responsável com DDD (10 ou 11 dígitos)."
+      );
+      return;
+    }
+    if (
+      !studentForm.sameFinancialGuardian &&
+      studentForm.financialGuardianPhone.trim() &&
+      !isValidPhoneBR(studentForm.financialGuardianPhone)
+    ) {
+      showToast(
+        "Telefone financeiro inválido",
+        "Informe o WhatsApp financeiro com DDD (10 ou 11 dígitos)."
       );
       return;
     }
@@ -1663,13 +1686,15 @@ export function AcademicModule() {
                       WhatsApp *
                     </label>
                     <input
-                      type="text"
+                      type="tel"
+                      inputMode="tel"
+                      maxLength={15}
                       required
                       value={studentForm.guardianPhone}
                       onChange={(e) =>
                         setStudentForm((prev) => ({
                           ...prev,
-                          guardianPhone: e.target.value,
+                          guardianPhone: formatPhoneBR(e.target.value),
                         }))
                       }
                       placeholder="(11) 99999-0000"
@@ -1757,12 +1782,14 @@ export function AcademicModule() {
                         WhatsApp (Financeiro)
                       </label>
                       <input
-                        type="text"
+                        type="tel"
+                        inputMode="tel"
+                        maxLength={15}
                         value={studentForm.financialGuardianPhone}
                         onChange={(e) =>
                           setStudentForm((prev) => ({
                             ...prev,
-                            financialGuardianPhone: e.target.value,
+                            financialGuardianPhone: formatPhoneBR(e.target.value),
                           }))
                         }
                         placeholder="(11) 99999-0000"

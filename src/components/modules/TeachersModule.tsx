@@ -28,6 +28,7 @@ import {
   TeacherStatus,
   TeacherType,
 } from "@/lib/academic";
+import { formatPhoneBR, isValidPhoneBR } from "@/lib/masks";
 
 interface TeacherFormState {
   nome: string;
@@ -204,7 +205,7 @@ export function TeachersModule() {
     setForm({
       nome: t.nome,
       email: t.email ?? "",
-      telefone: t.telefone ?? "",
+      telefone: t.telefone ? formatPhoneBR(t.telefone) : "",
       formacao: t.formacao ?? "",
       tipoAtuacao: t.tipoAtuacao,
       disciplinas: [...t.disciplinas],
@@ -244,6 +245,13 @@ export function TeachersModule() {
     e.preventDefault();
     if (!form.nome.trim()) {
       showToast("Campo obrigatório", "Informe o nome do professor.");
+      return;
+    }
+    if (form.telefone.trim() && !isValidPhoneBR(form.telefone)) {
+      showToast(
+        "Telefone inválido",
+        "Informe o telefone com DDD (10 ou 11 dígitos)."
+      );
       return;
     }
 
@@ -726,9 +734,13 @@ export function TeachersModule() {
                     WhatsApp / Telefone
                   </label>
                   <input
-                    type="text"
+                    type="tel"
+                    inputMode="tel"
+                    maxLength={15}
                     value={form.telefone}
-                    onChange={(e) => setForm({ ...form, telefone: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, telefone: formatPhoneBR(e.target.value) })
+                    }
                     placeholder="(11) 99999-0000"
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600"
                   />

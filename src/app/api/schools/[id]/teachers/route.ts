@@ -8,6 +8,7 @@ import {
 } from "@/lib/academic";
 import { provisionUserAccount, requireSchoolAccess } from "@/lib/auth";
 import { getClientIp } from "@/lib/security";
+import { formatPhoneBR, isValidPhoneBR } from "@/lib/masks";
 
 export async function GET(
   request: Request,
@@ -95,6 +96,15 @@ export async function POST(
         )
       : [];
 
+    const rawTelefone =
+      typeof body.telefone === "string" ? body.telefone.trim() : "";
+    if (rawTelefone && !isValidPhoneBR(rawTelefone)) {
+      return NextResponse.json(
+        { error: "Telefone inválido. Informe DDD + número (10 ou 11 dígitos)." },
+        { status: 400 }
+      );
+    }
+
     const created = await prisma.teacher.create({
       data: {
         schoolId,
@@ -103,10 +113,7 @@ export async function POST(
           typeof body.email === "string" && body.email.trim()
             ? body.email.trim()
             : null,
-        telefone:
-          typeof body.telefone === "string" && body.telefone.trim()
-            ? body.telefone.trim()
-            : null,
+        telefone: rawTelefone ? formatPhoneBR(rawTelefone) : null,
         formacao:
           typeof body.formacao === "string" && body.formacao.trim()
             ? body.formacao.trim()

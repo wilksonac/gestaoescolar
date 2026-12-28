@@ -12,6 +12,7 @@ import {
   resolveGuardianStudentIds,
 } from "@/lib/auth";
 import { clampString, getClientIp, recordAuditLog } from "@/lib/security";
+import { formatPhoneBR, isValidPhoneBR } from "@/lib/masks";
 
 async function generateMatricula(schoolId: string, anoLetivo: string): Promise<string> {
   const count = await prisma.student.count({ where: { schoolId } });
@@ -96,7 +97,8 @@ export async function POST(
     const body = await request.json();
     const nome = clampString(body.nome, 140);
     const guardianName = clampString(body.guardianName, 140);
-    const guardianPhone = clampString(body.guardianPhone, 40);
+    const guardianPhoneRaw = clampString(body.guardianPhone, 40);
+    const guardianPhone = formatPhoneBR(guardianPhoneRaw);
     const status = normalizeStudentStatus(body.status);
 
     if (!nome) {
@@ -105,9 +107,15 @@ export async function POST(
         { status: 400 }
       );
     }
-    if (!guardianName || !guardianPhone) {
+    if (!guardianName || !guardianPhoneRaw) {
       return NextResponse.json(
         { error: "Nome e WhatsApp do responsável pedagógico são obrigatórios." },
+        { status: 400 }
+      );
+    }
+    if (!isValidPhoneBR(guardianPhoneRaw)) {
+      return NextResponse.json(
+        { error: "WhatsApp do responsável inválido. Informe DDD + número (10 ou 11 dígitos)." },
         { status: 400 }
       );
     }
