@@ -142,13 +142,38 @@ export async function POST(
         ? body.classroomId.trim()
         : null;
 
+    let classroomEtapa: string | null = null;
     if (classroomId) {
       const validClassroom = await prisma.classroom.findFirst({
         where: { id: classroomId, schoolId },
-        select: { id: true },
+        select: { id: true, etapa: true, nome: true },
       });
       if (!validClassroom) {
         classroomId = null;
+      } else {
+        classroomEtapa = validClassroom.etapa;
+      }
+    }
+
+    const rawBirthDate =
+      typeof body.dataNascimento === "string" ? body.dataNascimento.trim() : "";
+    if (rawBirthDate) {
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const birthYear = Number(rawBirthDate.split("-")[0]);
+      const approxAge = new Date().getFullYear() - birthYear;
+      if (rawBirthDate > todayIso || !birthYear || birthYear < 1920) {
+        return NextResponse.json(
+          { error: "Data de nascimento inválida." },
+          { status: 400 }
+        );
+      }
+      if (classroomEtapa === "infantil" && approxAge > 7) {
+        return NextResponse.json(
+          {
+            error: `Data de nascimento (${rawBirthDate}) incompatível com Educação Infantil (~${approxAge} anos).`,
+          },
+          { status: 400 }
+        );
       }
     }
 

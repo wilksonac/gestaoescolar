@@ -53,6 +53,7 @@ export function WhatsappModule() {
   const [rules, setRules] = useState<WhatsappRuleRecord[]>([]);
   const [queue, setQueue] = useState<WhatsappQueueItem[]>([]);
   const [logs, setLogs] = useState<WhatsappLogRecord[]>([]);
+  const [totalInvoicesCount, setTotalInvoicesCount] = useState<number>(0);
   const [quota, setQuota] = useState({
     limit: activeSchool.whatsappQuota || 1000,
     usedThisMonth: 0,
@@ -79,6 +80,9 @@ export function WhatsappModule() {
       setRules(loadedRules);
       setQueue(data.queue ?? []);
       setLogs(data.logs ?? []);
+      if (typeof data.totalInvoicesCount === "number") {
+        setTotalInvoicesCount(data.totalInvoicesCount);
+      }
       if (data.quota) setQuota(data.quota);
 
       const drafts: Record<string, string> = {};
@@ -350,13 +354,35 @@ export function WhatsappModule() {
               Carregando fila de disparos...
             </div>
           ) : queue.length === 0 ? (
-            <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-8 text-center">
-              <CheckCircle2 className="h-8 w-8 text-emerald-600 mx-auto" />
-              <p className="text-sm font-extrabold text-emerald-950 mt-2">
-                Fila zerada! Todas as mensalidades estão pagas.
+            <div
+              className={`rounded-2xl border p-8 text-center ${
+                totalInvoicesCount === 0
+                  ? "bg-slate-50 border-slate-200"
+                  : "bg-emerald-50 border-emerald-200"
+              }`}
+            >
+              <CheckCircle2
+                className={`h-8 w-8 mx-auto ${
+                  totalInvoicesCount === 0 ? "text-slate-400" : "text-emerald-600"
+                }`}
+              />
+              <p
+                className={`text-sm font-extrabold mt-2 ${
+                  totalInvoicesCount === 0 ? "text-slate-900" : "text-emerald-950"
+                }`}
+              >
+                {totalInvoicesCount === 0
+                  ? "Nenhuma cobrança cadastrada ainda."
+                  : "Fila zerada! Todas as mensalidades estão pagas."}
               </p>
-              <p className="text-xs text-emerald-800 mt-1">
-                Quando houver mensalidades a vencer ou em atraso no Financeiro, elas aparecerão aqui automaticamente.
+              <p
+                className={`text-xs mt-1 ${
+                  totalInvoicesCount === 0 ? "text-slate-600" : "text-emerald-800"
+                }`}
+              >
+                {totalInvoicesCount === 0
+                  ? "Gere mensalidades no módulo Financeiro para que os avisos apareçam automaticamente aqui."
+                  : "Quando houver novas mensalidades a vencer ou em atraso no Financeiro, elas aparecerão aqui automaticamente."}
               </p>
             </div>
           ) : (

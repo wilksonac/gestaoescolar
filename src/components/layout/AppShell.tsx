@@ -459,16 +459,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         {/* Page Body */}
-        <main className="flex-1 p-3 sm:p-6 lg:p-8 pb-24 lg:pb-8 max-w-7xl w-full mx-auto min-w-0 overflow-x-hidden">
+        <main className="flex-1 p-3 sm:p-6 lg:p-8 pb-24 md:pb-8 max-w-7xl w-full mx-auto min-w-0 overflow-x-hidden">
           {children}
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation Bar (App-like experience on phone, especially for parents) */}
+      {/* Mobile Bottom Navigation Bar (only on small phone screens < 768px) */}
       {navItems.length > 0 && (
         <nav
           aria-label="Navegação rápida mobile"
-          className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-300/90 shadow-lg px-1.5 py-1.5 print:hidden"
+          className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-300/90 shadow-lg px-1.5 py-1.5 print:hidden"
         >
           <div
             className="grid gap-1 max-w-lg mx-auto"

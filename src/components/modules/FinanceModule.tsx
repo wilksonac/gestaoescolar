@@ -95,6 +95,8 @@ export function FinanceModule() {
 
   // Modals
   const [pixModalInvoice, setPixModalInvoice] = useState<InvoiceRecord | null>(null);
+  const [payConfirmInvoice, setPayConfirmInvoice] = useState<InvoiceRecord | null>(null);
+  const [payConfirmMethod, setPayConfirmMethod] = useState<PaymentMethod>("dinheiro");
   const [copiedPix, setCopiedPix] = useState<boolean>(false);
 
   const [batchModalOpen, setBatchModalOpen] = useState<boolean>(false);
@@ -598,8 +600,17 @@ export function FinanceModule() {
                     </td>
                     <td className="py-3 px-3 text-right">
                       <p className="font-extrabold text-slate-950">
-                        {formatBRL(inv.valorFinal)}
+                        {formatBRL(
+                          inv.status === "atrasado" && inv.valorAtualizado
+                            ? inv.valorAtualizado
+                            : inv.valorFinal
+                        )}
                       </p>
+                      {inv.status === "atrasado" && (inv.daysOverdue ?? 0) > 0 && (
+                        <p className="text-[10px] font-bold text-rose-700">
+                          {inv.daysOverdue}d atraso • orig. {formatBRL(inv.valorFinal)}
+                        </p>
+                      )}
                       {inv.desconto > 0 && (
                         <p className="text-[10px] font-semibold text-emerald-700">
                           Desc. -{formatBRL(inv.desconto)}
@@ -636,7 +647,10 @@ export function FinanceModule() {
                             </button>
                             <button
                               type="button"
-                              onClick={() => markAsPaid(inv, "pix")}
+                              onClick={() => {
+                                setPayConfirmMethod("dinheiro");
+                                setPayConfirmInvoice(inv);
+                              }}
                               disabled={saving}
                               title="Dar baixa como pago"
                               className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1.5 text-xs font-bold cursor-pointer disabled:opacity-50"
@@ -887,6 +901,115 @@ export function FinanceModule() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: CONFIRMAR BAIXA DE PAGAMENTO */}
+      {payConfirmInvoice && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-2xl bg-white border border-slate-300 shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 bg-slate-50">
+              <div>
+                <h2 className="text-sm font-extrabold text-slate-950">
+                  Confirmar Recebimento
+                </h2>
+                <p className="text-[11px] text-slate-600">
+                  {payConfirmInvoice.studentName} • {payConfirmInvoice.descricao}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPayConfirmInvoice(null)}
+                className="rounded-lg p-1 text-slate-500 hover:bg-slate-200 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-4">
+              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-xs space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-slate-600">Valor original:</span>
+                  <span className="font-bold text-slate-900">
+                    {formatBRL(payConfirmInvoice.valorFinal)}
+                  </span>
+                </div>
+                {payConfirmInvoice.status === "atrasado" &&
+                  (payConfirmInvoice.daysOverdue ?? 0) > 0 && (
+                    <>
+                      <div className="flex justify-between text-rose-700">
+                        <span>
+                          Multa (2%) + Juros ({payConfirmInvoice.daysOverdue}d):
+                        </span>
+                        <span className="font-bold">
+                          +{" "}
+                          {formatBRL(
+                            (payConfirmInvoice.multa ?? 0) +
+                              (payConfirmInvoice.juros ?? 0)
+                          )}
+                        </span>
+                      </div>
+                      <div className="flex justify-between pt-1 border-t border-slate-200 text-sm">
+                        <span className="font-extrabold text-slate-900">
+                          Total atualizado:
+                        </span>
+                        <span className="font-extrabold text-emerald-700">
+                          {formatBRL(
+                            payConfirmInvoice.valorAtualizado ??
+                              payConfirmInvoice.valorFinal
+                          )}
+                        </span>
+                      </div>
+                    </>
+                  )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Forma de pagamento recebida *
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {(["dinheiro", "pix", "cartao", "boleto"] as PaymentMethod[]).map(
+                    (method) => (
+                      <button
+                        key={method}
+                        type="button"
+                        onClick={() => setPayConfirmMethod(method)}
+                        className={`rounded-xl border px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
+                          payConfirmMethod === method
+                            ? "border-emerald-600 bg-emerald-50 text-emerald-800 ring-2 ring-emerald-600/20"
+                            : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                        }`}
+                      >
+                        {PAYMENT_LABELS[method]}
+                      </button>
+                    )
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setPayConfirmInvoice(null)}
+                  className="rounded-xl bg-slate-100 hover:bg-slate-200 px-4 py-2 text-xs font-bold text-slate-700 cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={async () => {
+                    const target = payConfirmInvoice;
+                    setPayConfirmInvoice(null);
+                    await markAsPaid(target, payConfirmMethod);
+                  }}
+                  className="rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs font-bold text-white cursor-pointer disabled:opacity-50"
+                >
+                  Confirmar Baixa
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

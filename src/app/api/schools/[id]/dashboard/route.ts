@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import {
+  calculateOverdueCharges,
   ensureSeedAcademicData,
   formatCompetenciaLabel,
+  getTodayBrazilIso,
+  syncOverdueInvoices,
 } from "@/lib/academic";
 import { requireSchoolAccess } from "@/lib/auth";
 
@@ -20,6 +23,7 @@ export async function GET(
     const { school } = access;
 
     await ensureSeedAcademicData(schoolId);
+    await syncOverdueInvoices(schoolId);
 
     const [
       classrooms,
@@ -97,8 +101,8 @@ export async function GET(
     const presentOrJustified = attendanceRecords.filter(
       (a) => a.status === "presente" || a.status === "justificada"
     ).length;
-    const overallFrequencyPct =
-      totalAtt > 0 ? Math.round((presentOrJustified / totalAtt) * 1000) / 10 : 100;
+    const overallFrequencyPct: number | null =
+      totalAtt > 0 ? Math.round((presentOrJustified / totalAtt) * 1000) / 10 : null;
 
     const classroomAttMap = new Map<string, { total: number; ok: number }>();
     for (const a of attendanceRecords) {
@@ -133,6 +137,7 @@ export async function GET(
       string,
       { recebido: number; pendente: number; atrasado: number }
     >();
+    const todayIso = getTodayBrazilIso();
     for (const inv of invoices) {
       const m = byMonth.get(inv.competencia) ?? {
         recebido: 0,
@@ -140,8 +145,10 @@ export async function GET(
         atrasado: 0,
       };
       if (inv.status === "pago") m.recebido += inv.valorFinal;
-      else if (inv.status === "atrasado") m.atrasado += inv.valorFinal;
-      else if (inv.status === "pendente") m.pendente += inv.valorFinal;
+      else if (inv.status === "atrasado") {
+        const charges = calculateOverdueCharges(inv.valorFinal, inv.vencimento, "atrasado", todayIso);
+        m.atrasado += charges.valorAtualizado;
+      } else if (inv.status === "pendente") m.pendente += inv.valorFinal;
       byMonth.set(inv.competencia, m);
     }
 
@@ -214,10 +221,17 @@ export async function GET(
       whatsappUsed > 0 ? Math.round((whatsappRead / whatsappUsed) * 100) : 0;
     const whatsappCostBRL = Math.round(whatsappUsed * 0.035 * 100) / 100;
 
-    // 4. Recent Announcements with real read %
+    // 4. Recent Announcements with real read % (scoped to target classroom when set)
+    const classroomActiveCountMap = new Map<string, number>();
+    for (const c of classrooms) {
+      classroomActiveCountMap.set(c.id, c.students.length);
+    }
     const recentAnnouncements = announcements.map((a) => {
       const readCount = a.responses.filter((r) => r.readAt !== null).length;
-      const totalDest = Math.max(1, activeStudentsCount);
+      const scopedDest = a.targetClassroomId
+        ? classroomActiveCountMap.get(a.targetClassroomId) ?? 0
+        : activeStudentsCount;
+      const totalDest = Math.max(1, scopedDest);
       return {
         id: a.id,
         titulo: a.titulo,
@@ -225,8 +239,11 @@ export async function GET(
         tipo: a.tipo,
         urgente: a.urgente,
         lidos: readCount,
-        totalDestinatarios: totalDest,
-        pctLido: Math.min(100, Math.round((readCount / totalDest) * 100)),
+        totalDestinatarios: scopedDest,
+        pctLido:
+          scopedDest > 0
+            ? Math.min(100, Math.round((readCount / totalDest) * 100))
+            : 0,
       };
     });
 

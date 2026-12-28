@@ -434,7 +434,7 @@ export function AcademicModule() {
     setEditingStudentId(null);
     setStudentForm({
       ...EMPTY_STUDENT_FORM,
-      classroomId: presetClassroomId ?? classrooms[0]?.id ?? "",
+      classroomId: presetClassroomId ?? "",
     });
     setStudentModalOpen(true);
   };
@@ -474,6 +474,39 @@ export function AcademicModule() {
       showToast(
         "Campos obrigatórios",
         "Preencha nome do aluno, nome e WhatsApp do responsável."
+      );
+      return;
+    }
+    if (!studentForm.dataNascimento.trim()) {
+      showToast(
+        "Data de nascimento obrigatória",
+        "Informe a data de nascimento do aluno para evitar erros de turma."
+      );
+      return;
+    }
+    const birthYear = Number(studentForm.dataNascimento.split("-")[0]);
+    const currentYear = new Date().getFullYear();
+    const todayStr = new Date().toISOString().slice(0, 10);
+    if (studentForm.dataNascimento > todayStr || !birthYear || birthYear < 1920) {
+      showToast(
+        "Data de nascimento inválida",
+        "Informe uma data de nascimento válida (não pode ser futura)."
+      );
+      return;
+    }
+    const approxAge = currentYear - birthYear;
+    const selectedRoom = classrooms.find((c) => c.id === studentForm.classroomId);
+    if (selectedRoom?.etapa === "infantil" && approxAge > 7) {
+      showToast(
+        "Idade incompatível com Educação Infantil",
+        `O ano informado (${birthYear}, ~${approxAge} anos) não corresponde à turma "${selectedRoom.nome}". Verifique a data de nascimento ou a turma.`
+      );
+      return;
+    }
+    if (selectedRoom?.etapa === "fund1" && (approxAge < 5 || approxAge > 14)) {
+      showToast(
+        "Idade incompatível com Fundamental I",
+        `O ano informado (${birthYear}, ~${approxAge} anos) parece incompatível com "${selectedRoom.nome}". Verifique a data ou a turma.`
       );
       return;
     }
@@ -1546,7 +1579,7 @@ export function AcademicModule() {
                       }
                       className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600"
                     >
-                      <option value="">Sem turma (definir depois)</option>
+                      <option value="">Selecione a turma...</option>
                       {classrooms.map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.nome} • {c.turno} (
@@ -1599,10 +1632,12 @@ export function AcademicModule() {
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Data de Nascimento
+                      Data de Nascimento *
                     </label>
                     <input
                       type="date"
+                      required
+                      max={new Date().toISOString().slice(0, 10)}
                       value={studentForm.dataNascimento}
                       onChange={(e) =>
                         setStudentForm((prev) => ({

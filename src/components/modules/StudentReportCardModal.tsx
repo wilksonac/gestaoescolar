@@ -203,14 +203,18 @@ export function StudentReportCardModal({
                     </p>
                     <p
                       className={`text-lg font-extrabold mt-0.5 ${
-                        data.frequencyPct >= 85
+                        data.totalClasses === 0
+                          ? "text-slate-400"
+                          : data.frequencyPct >= 85
                           ? "text-emerald-700"
                           : data.frequencyPct >= 75
                           ? "text-amber-700"
                           : "text-rose-700"
                       }`}
                     >
-                      {data.frequencyPct.toFixed(0)}%
+                      {data.totalClasses === 0
+                        ? "—"
+                        : `${data.frequencyPct.toFixed(0)}%`}
                     </p>
                   </div>
 
@@ -247,6 +251,13 @@ export function StudentReportCardModal({
                     <Award className="h-4 w-4 shrink-0" />
                     <span>
                       Desempenho destaque: média igual ou superior a 8,0 e excelente assiduidade.
+                    </span>
+                  </>
+                ) : data.pedagogicalStatus === "pendente" ? (
+                  <>
+                    <BookOpen className="h-4 w-4 shrink-0" />
+                    <span>
+                      Aguardando lançamento de notas para o período letivo atual.
                     </span>
                   </>
                 ) : (

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { AcademicModule } from "@/components/modules/AcademicModule";
 import { AnnouncementsModule } from "@/components/modules/AnnouncementsModule";
@@ -81,43 +81,11 @@ export default function HomePage() {
   const scopeKey = `${activeSchool.id}:${role}`;
   const currentViewKey = getViewKey(role, activeModule);
 
-  const [mountedViews, setMountedViews] = useState<{
-    scope: string;
-    keys: string[];
-  }>({
-    scope: scopeKey,
-    keys: [currentViewKey],
-  });
-
-  useEffect(() => {
-    setMountedViews((prev) => {
-      if (prev.scope !== scopeKey) {
-        return { scope: scopeKey, keys: [currentViewKey] };
-      }
-      if (prev.keys.includes(currentViewKey)) {
-        return prev;
-      }
-      return { scope: scopeKey, keys: [...prev.keys, currentViewKey] };
-    });
-  }, [scopeKey, currentViewKey]);
-
-  const activeKeys =
-    mountedViews.scope === scopeKey
-      ? mountedViews.keys.includes(currentViewKey)
-        ? mountedViews.keys
-        : [...mountedViews.keys, currentViewKey]
-      : [currentViewKey];
-
   return (
     <AppShell>
-      {activeKeys.map((viewKey) => (
-        <div
-          key={`${scopeKey}:${viewKey}`}
-          className={viewKey === currentViewKey ? "block" : "hidden"}
-        >
-          {renderViewByKey(viewKey)}
-        </div>
-      ))}
+      <div key={`${scopeKey}:${currentViewKey}`}>
+        {renderViewByKey(currentViewKey)}
+      </div>
     </AppShell>
   );
 }

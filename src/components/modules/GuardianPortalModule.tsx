@@ -912,10 +912,18 @@ export function GuardianPortalModule() {
                 Frequência Acumulada
               </p>
               <p className="text-2xl font-extrabold text-emerald-700 mt-1">
-                {(performance?.frequencyPct ?? 100).toFixed(1).replace(".", ",")}%
+                {(performance?.totalClasses ?? 0) === 0
+                  ? "—"
+                  : `${(performance?.frequencyPct ?? 0).toFixed(1).replace(".", ",")}%`}
               </p>
               <p className="text-[11px] text-slate-500 mt-0.5">
-                {performance?.totalClasses ?? 0} aulas registradas
+                {(performance?.totalClasses ?? 0) === 0
+                  ? "Nenhuma chamada lançada ainda"
+                  : `${performance?.totalClasses} ${
+                      performance?.totalClasses === 1
+                        ? "aula registrada"
+                        : "aulas registradas"
+                    }`}
               </p>
             </div>
 
@@ -945,6 +953,11 @@ export function GuardianPortalModule() {
                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1 text-xs font-bold">
                     <Award className="h-3.5 w-3.5" />
                     Destaque
+                  </span>
+                ) : performance?.pedagogicalStatus === "pendente" || !performance ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200 px-3 py-1 text-xs font-bold">
+                    <BookOpen className="h-3.5 w-3.5" />
+                    Aguardando notas
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 px-3 py-1 text-xs font-bold">

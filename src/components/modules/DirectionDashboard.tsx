@@ -36,7 +36,7 @@ interface DashboardData {
     latestAtrasado: number;
     latestInadimplenciaPct: number;
     overdueCount: number;
-    overallFrequencyPct: number;
+    overallFrequencyPct: number | null;
   };
   monthlyRevenue: {
     competencia: string;
@@ -350,7 +350,9 @@ export function DirectionDashboard() {
             {data.kpis.activeStudentsCount}
           </p>
           <p className="text-xs font-medium text-slate-600 mt-1">
-            {data.kpis.classroomsCount} turmas • {data.kpis.occupancyPct}% de ocupação
+            {data.kpis.classroomsCount}{" "}
+            {data.kpis.classroomsCount === 1 ? "turma" : "turmas"} •{" "}
+            {data.kpis.occupancyPct}% de ocupação
           </p>
           <div className="mt-3 pt-3 border-t border-slate-200/80">
             <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold bg-indigo-100/80 text-indigo-800">
@@ -436,10 +438,18 @@ export function DirectionDashboard() {
             </div>
           </div>
           <p className="text-2xl font-extrabold text-slate-950 mt-3 tracking-tight">
-            {data.kpis.overallFrequencyPct.toFixed(1).replace(".", ",")}%
+            {data.kpis.overallFrequencyPct !== null
+              ? `${data.kpis.overallFrequencyPct.toFixed(1).replace(".", ",")}%`
+              : "—"}
           </p>
           <p className="text-xs font-medium text-slate-600 mt-1">
-            {data.kpis.teachersCount} professores ativos no corpo docente
+            {data.kpis.overallFrequencyPct === null
+              ? "Nenhuma chamada lançada • "
+              : ""}
+            {data.kpis.teachersCount}{" "}
+            {data.kpis.teachersCount === 1
+              ? "professor ativo"
+              : "professores ativos"}
           </p>
           <div className="mt-3 pt-3 border-t border-slate-200/80">
             <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold bg-slate-200/80 text-slate-800">

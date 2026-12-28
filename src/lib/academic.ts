@@ -148,6 +148,10 @@ export interface InvoiceRecord {
   pagoEm: string | null;
   pixCopiaECola: string | null;
   observacao: string | null;
+  daysOverdue?: number;
+  multa?: number;
+  juros?: number;
+  valorAtualizado?: number;
   createdAt?: string;
 }
 
@@ -2221,4 +2225,105 @@ export async function ensureSeedAcademicData(_schoolId: string): Promise<void> {
   // Auto-seeding demo data on empty schools is disabled so real schools start clean.
   // Demo scenarios can still be explicitly loaded via POST /api/schools/[id]/seed-demo (non-production).
   return;
+}
+
+/**
+ * Returns today's date in YYYY-MM-DD (America/Sao_Paulo timezone).
+ */
+export function getTodayBrazilIso(): string {
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Sao_Paulo",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(new Date());
+    const y = parts.find((p) => p.type === "year")?.value ?? "2026";
+    const m = parts.find((p) => p.type === "month")?.value ?? "01";
+    const d = parts.find((p) => p.type === "day")?.value ?? "01";
+    return `${y}-${m}-${d}`;
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+
+/**
+ * Difference in whole calendar days: (toIso - fromIso).
+ * Positive when toIso is after fromIso (e.g. today > vencimento => days overdue).
+ */
+export function diffDaysIso(fromIso: string, toIso: string): number {
+  const [fy, fm, fd] = fromIso.split("-").map(Number);
+  const [ty, tm, td] = toIso.split("-").map(Number);
+  if (!fy || !fm || !fd || !ty || !tm || !td) return 0;
+  const fromUtc = Date.UTC(fy, fm - 1, fd);
+  const toUtc = Date.UTC(ty, tm - 1, td);
+  return Math.round((toUtc - fromUtc) / 86_400_000);
+}
+
+/**
+ * Automatically marks pending invoices whose due date has passed as "atrasado".
+ */
+export async function syncOverdueInvoices(schoolId: string): Promise<number> {
+  const todayIso = getTodayBrazilIso();
+  const res = await prisma.invoice.updateMany({
+    where: {
+      schoolId,
+      status: "pendente",
+      vencimento: { lt: todayIso },
+    },
+    data: { status: "atrasado" },
+  });
+  return res.count;
+}
+
+/**
+ * Computes late fee (2% multa) + daily interest (1%/month = 0.0333%/day) for overdue invoices.
+ */
+export function calculateOverdueCharges(
+  valorFinal: number,
+  vencimento: string,
+  status: string,
+  todayIso: string = getTodayBrazilIso()
+): {
+  daysOverdue: number;
+  multa: number;
+  juros: number;
+  valorAtualizado: number;
+} {
+  if (status === "pago" || status === "cancelado") {
+    return { daysOverdue: 0, multa: 0, juros: 0, valorAtualizado: valorFinal };
+  }
+  const daysOverdue = Math.max(0, diffDaysIso(vencimento, todayIso));
+  if (daysOverdue === 0) {
+    return { daysOverdue: 0, multa: 0, juros: 0, valorAtualizado: valorFinal };
+  }
+  const multa = Math.round(valorFinal * 0.02 * 100) / 100;
+  const juros = Math.round(valorFinal * (0.01 / 30) * daysOverdue * 100) / 100;
+  const valorAtualizado = Math.round((valorFinal + multa + juros) * 100) / 100;
+  return { daysOverdue, multa, juros, valorAtualizado };
+}
+
+/**
+ * Computes exact D-N / D0 / D+N offset label and matching template rule code.
+ */
+export function computeWhatsappDueRule(
+  vencimento: string,
+  todayIso: string = getTodayBrazilIso()
+): { displayCode: string; templateCode: string; diffDays: number } {
+  const diffDays = diffDaysIso(vencimento, todayIso);
+  if (diffDays > 0) {
+    return {
+      displayCode: `D+${diffDays}`,
+      templateCode: diffDays >= 7 ? "D+7" : "D+3",
+      diffDays,
+    };
+  }
+  if (diffDays === 0) {
+    return { displayCode: "D0", templateCode: "D0", diffDays: 0 };
+  }
+  return {
+    displayCode: `D${diffDays}`,
+    templateCode: "D-3",
+    diffDays,
+  };
 }

@@ -4,7 +4,10 @@ import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Building2,
+  Eye,
+  EyeOff,
   GraduationCap,
+  HelpCircle,
   KeyRound,
   Lock,
   Mail,
@@ -62,6 +65,8 @@ export default function LoginPage() {
   const { refreshAuth } = useRole();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showForgotHelp, setShowForgotHelp] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -143,26 +148,65 @@ export default function LoginPage() {
             </div>
 
             <div className="space-y-1.5">
-              <label
-                htmlFor="password"
-                className="block text-xs font-bold text-slate-700"
-              >
-                Senha
-              </label>
+              <div className="flex items-center justify-between">
+                <label
+                  htmlFor="password"
+                  className="block text-xs font-bold text-slate-700"
+                >
+                  Senha
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowForgotHelp((prev) => !prev)}
+                  className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 hover:underline cursor-pointer"
+                >
+                  Esqueci minha senha
+                </button>
+              </div>
               <div className="relative">
                 <Lock className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   id="password"
-                  type="password"
+                  type={showPassword ? "text" : "password"}
                   autoComplete="current-password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full rounded-xl border border-slate-300 bg-slate-50/60 pl-10 pr-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50/60 pl-10 pr-10 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
               </div>
             </div>
+
+            {showForgotHelp && (
+              <div className="rounded-xl bg-indigo-50 border border-indigo-200 px-3.5 py-3 text-xs text-indigo-950 space-y-1">
+                <p className="font-bold flex items-center gap-1.5">
+                  <HelpCircle className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
+                  <span>Como recuperar sua senha</span>
+                </p>
+                <p className="text-[11px] text-indigo-900 leading-relaxed">
+                  <strong>Responsáveis e Professores:</strong> solicite uma nova
+                  senha temporária diretamente na secretaria ou direção da sua
+                  escola.
+                </p>
+                <p className="text-[11px] text-indigo-900 leading-relaxed">
+                  <strong>Direção da escola:</strong> entre em contato com o
+                  administrador da plataforma para redefinição segura.
+                </p>
+              </div>
+            )}
 
             {error && (
               <div
@@ -218,7 +262,7 @@ export default function LoginPage() {
         </div>
 
         <p className="text-center text-[11px] text-slate-500">
-          Sessão protegida com cookie HttpOnly • Isolamento multi-tenant e RBAC no servidor
+          Acesso seguro e protegido • Ambiente exclusivo da sua escola
         </p>
       </div>
     </div>

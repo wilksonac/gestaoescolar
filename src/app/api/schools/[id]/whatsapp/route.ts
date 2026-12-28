@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import {
+  calculateOverdueCharges,
+  computeWhatsappDueRule,
   ensureSeedAcademicData,
+  getTodayBrazilIso,
   normalizeInvoiceStatus,
   renderWhatsappTemplate,
+  syncOverdueInvoices,
   WhatsappDeliveryStatus,
   WhatsappLogRecord,
   WhatsappQueueItem,
@@ -36,8 +40,9 @@ export async function GET(
     const { school } = access;
 
     await ensureSeedAcademicData(schoolId);
+    await syncOverdueInvoices(schoolId);
 
-    const [rulesRows, logsRows, openInvoices] = await Promise.all([
+    const [rulesRows, logsRows, openInvoices, totalInvoicesCount] = await Promise.all([
       prisma.whatsappRule.findMany({
         where: { schoolId },
         orderBy: { diasOffset: "asc" },
@@ -67,6 +72,9 @@ export async function GET(
         },
         orderBy: [{ status: "asc" }, { vencimento: "asc" }],
       }),
+      prisma.invoice.count({
+        where: { schoolId, status: { not: "cancelado" } },
+      }),
     ]);
 
     const rules: WhatsappRuleRecord[] = rulesRows.map((r) => ({
@@ -82,6 +90,7 @@ export async function GET(
 
     const ruleByCode = new Map(rules.map((r) => [r.code, r]));
 
+    const todayIso = getTodayBrazilIso();
     const queue: WhatsappQueueItem[] = openInvoices.map((inv) => {
       const recipientName =
         !inv.student.sameFinancialGuardian && inv.student.financialGuardianName
@@ -92,9 +101,15 @@ export async function GET(
           ? inv.student.financialGuardianPhone
           : inv.student.guardianPhone;
       const invoiceStatus = normalizeInvoiceStatus(inv.status);
-      const recommendedRuleCode = invoiceStatus === "atrasado" ? "D+3" : "D-3";
+      const dueRule = computeWhatsappDueRule(inv.vencimento, todayIso);
+      const charges = calculateOverdueCharges(
+        inv.valorFinal,
+        inv.vencimento,
+        invoiceStatus,
+        todayIso
+      );
       const rule =
-        ruleByCode.get(recommendedRuleCode) ?? rules[0] ?? {
+        ruleByCode.get(dueRule.templateCode) ?? rules[0] ?? {
           template:
             "Olá {{responsavel}}, lembrete da mensalidade de {{aluno}} ({{valor}}).",
         };
@@ -106,14 +121,14 @@ export async function GET(
         recipientName,
         phone,
         descricao: inv.descricao,
-        valorFinal: inv.valorFinal,
+        valorFinal: charges.valorAtualizado,
         vencimento: inv.vencimento,
         invoiceStatus,
-        recommendedRuleCode,
+        recommendedRuleCode: dueRule.displayCode,
         previewMessage: renderWhatsappTemplate(rule.template, {
           responsavel: recipientName,
           aluno: inv.student.nome,
-          valor: inv.valorFinal,
+          valor: charges.valorAtualizado,
           vencimento: inv.vencimento,
         }),
         pixCopiaECola: inv.pixCopiaECola,
@@ -149,6 +164,7 @@ export async function GET(
         readRatePct,
         estimatedMetaCostBRL,
       },
+      totalInvoicesCount,
       providerMode: getActiveWhatsappProvider(),
     });
   } catch (error) {

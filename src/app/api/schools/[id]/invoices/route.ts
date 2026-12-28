@@ -1,13 +1,16 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import {
+  calculateOverdueCharges,
   ensureSeedAcademicData,
   formatCompetenciaLabel,
   generatePixPayload,
   getDefaultTuitionByStage,
+  getTodayBrazilIso,
   InvoiceRecord,
   normalizeInvoiceStatus,
   normalizePaymentMethod,
+  syncOverdueInvoices,
 } from "@/lib/academic";
 import {
   requireSchoolAccess,
@@ -49,6 +52,18 @@ function serializeInvoice(row: {
   };
 }): InvoiceRecord {
   const useSame = row.student.sameFinancialGuardian;
+  const todayIso = getTodayBrazilIso();
+  const normalizedStatus = normalizeInvoiceStatus(row.status);
+  const effectiveStatus =
+    normalizedStatus === "pendente" && row.vencimento < todayIso
+      ? "atrasado"
+      : normalizedStatus;
+  const charges = calculateOverdueCharges(
+    row.valorFinal,
+    row.vencimento,
+    effectiveStatus,
+    todayIso
+  );
   return {
     id: row.id,
     schoolId: row.schoolId,
@@ -71,11 +86,15 @@ function serializeInvoice(row: {
     desconto: row.desconto,
     valorFinal: row.valorFinal,
     vencimento: row.vencimento,
-    status: normalizeInvoiceStatus(row.status),
+    status: effectiveStatus,
     formaPagamento: normalizePaymentMethod(row.formaPagamento),
     pagoEm: row.pagoEm,
     pixCopiaECola: row.pixCopiaECola,
     observacao: row.observacao,
+    daysOverdue: charges.daysOverdue,
+    multa: charges.multa,
+    juros: charges.juros,
+    valorAtualizado: charges.valorAtualizado,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -94,6 +113,7 @@ export async function GET(
     if ("error" in access) return access.error;
 
     await ensureSeedAcademicData(schoolId);
+    await syncOverdueInvoices(schoolId);
 
     const { searchParams } = new URL(request.url);
     const requestedCompetencia = searchParams.get("competencia")?.trim() || "";
@@ -161,7 +181,10 @@ export async function GET(
     const pendingInvoices = activeInvoices.filter((i) => i.status === "pendente");
 
     const totalRecebido = paidInvoices.reduce((acc, i) => acc + i.valorFinal, 0);
-    const totalAtrasado = overdueInvoices.reduce((acc, i) => acc + i.valorFinal, 0);
+    const totalAtrasado = overdueInvoices.reduce(
+      (acc, i) => acc + (i.valorAtualizado ?? i.valorFinal),
+      0
+    );
     const totalPendente = pendingInvoices.reduce((acc, i) => acc + i.valorFinal, 0);
 
     const inadimplenciaPct =

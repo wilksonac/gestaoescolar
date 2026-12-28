@@ -109,7 +109,26 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<ClientAuthUser | null>(null);
   const [authLoading, setAuthLoading] = useState<boolean>(true);
   const [role, setRoleState] = useState<UserRole>("direcao");
-  const [activeModule, setActiveModule] = useState<ModuleId>("dashboard");
+  const [activeModule, setActiveModuleState] = useState<ModuleId>(() => {
+    if (typeof window !== "undefined") {
+      const m = new URLSearchParams(window.location.search).get("modulo");
+      if (m) return m as ModuleId;
+    }
+    return "dashboard";
+  });
+
+  const setActiveModule = useCallback((moduleId: ModuleId) => {
+    setActiveModuleState(moduleId);
+    if (typeof window !== "undefined" && window.location.pathname === "/") {
+      const url = new URL(window.location.href);
+      if (moduleId === "dashboard") {
+        url.searchParams.delete("modulo");
+      } else {
+        url.searchParams.set("modulo", moduleId);
+      }
+      window.history.replaceState({}, "", url.toString());
+    }
+  }, []);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [schools, setSchools] = useState<SchoolRecord[]>([FALLBACK_SCHOOL]);
   const [activeSchoolId, setActiveSchoolId] = useState<string>(FALLBACK_SCHOOL.id);

@@ -60,7 +60,7 @@ export function AnnouncementsModule() {
   const [titulo, setTitulo] = useState<string>("");
   const [conteudo, setConteudo] = useState<string>("");
   const [targetClassroomId, setTargetClassroomId] = useState<string>("todas");
-  const [canal, setCanal] = useState<string>("Portal + WhatsApp");
+  const [canal, setCanal] = useState<string>("Somente Portal");
   const [urgente, setUrgente] = useState<boolean>(false);
   const [eventDate, setEventDate] = useState<string>("");
 
@@ -132,7 +132,7 @@ export function AnnouncementsModule() {
     setTitulo("");
     setConteudo("");
     setTargetClassroomId("todas");
-    setCanal("Portal + WhatsApp");
+    setCanal("Somente Portal");
     setUrgente(presetType === "autorizacao");
     setEventDate("");
     setModalOpen(true);
