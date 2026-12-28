@@ -318,8 +318,12 @@ export async function GET(
     }
     pendingActions.push({
       id: "act-turmas",
-      titulo: `${classrooms.length} turmas e ${teachersCount} professores ativos`,
-      detalhe: `Ocupação atual em ${occupancyPct}% (${activeStudentsCount} de ${school.studentLimit} vagas do plano).`,
+      titulo: `${classrooms.length} ${
+        classrooms.length === 1 ? "turma" : "turmas"
+      } e ${teachersCount} ${
+        teachersCount === 1 ? "professor ativo" : "professores ativos"
+      }`,
+      detalhe: `Ocupação das turmas em ${occupancyPct}% (${activeStudentsCount} de ${totalCapacity} vagas) • Plano: ${activeStudentsCount}/${school.studentLimit} alunos.`,
       ctaLabel: "Gerenciar Turmas",
       targetModule: "alunos",
     });
