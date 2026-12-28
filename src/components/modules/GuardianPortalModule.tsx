@@ -581,7 +581,7 @@ export function GuardianPortalModule() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6 w-full max-w-full overflow-x-hidden">
       {renderFamilySelectorBar()}
 
       {/* VIEW 1: RESUMO DO ALUNO (DASHBOARD) */}
@@ -600,23 +600,23 @@ export function GuardianPortalModule() {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={() => setActiveModule("boletim")}
-                className="inline-flex items-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 px-4 py-2.5 text-sm font-extrabold shadow-xs cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-extrabold shadow-xs cursor-pointer"
               >
-                <BookOpen className="h-4 w-4" />
-                <span>Ver Boletim</span>
+                <BookOpen className="h-4 w-4 shrink-0" />
+                <span className="truncate">Ver Boletim</span>
               </button>
               {hasFinanceModule && (
                 <button
                   type="button"
                   onClick={() => setActiveModule("financeiro")}
-                  className="inline-flex items-center gap-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-900 px-4 py-2.5 text-sm font-bold shadow-2xs cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-900 px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-bold shadow-2xs cursor-pointer"
                 >
-                  <QrCode className="h-4 w-4 text-emerald-600" />
-                  <span>2ª Via Pix</span>
+                  <QrCode className="h-4 w-4 text-emerald-600 shrink-0" />
+                  <span className="truncate">2ª Via Pix</span>
                 </button>
               )}
             </div>
@@ -1102,18 +1102,18 @@ export function GuardianPortalModule() {
 
           {/* Detailed Breakdown by Bimestre */}
           {subjectRows.length > 0 && (
-            <div className="rounded-2xl bg-white border border-slate-300/80 shadow-2xs overflow-x-auto">
-              <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+            <div className="rounded-2xl bg-white border border-slate-300/80 shadow-2xs overflow-hidden">
+              <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">
                   Detalhamento de Avaliações
                 </h2>
-                <div className="flex gap-1 print:hidden">
+                <div className="flex flex-wrap gap-1 print:hidden">
                   {BIMESTRES.map((b) => (
                     <button
                       key={b}
                       type="button"
                       onClick={() => setDetailBimestre(b)}
-                      className={`rounded-lg px-2.5 py-1 text-[11px] font-bold border cursor-pointer ${
+                      className={`rounded-lg px-2 sm:px-2.5 py-1 text-[11px] font-bold border cursor-pointer ${
                         detailBimestre === b
                           ? "bg-amber-500 text-slate-950 border-amber-500"
                           : "bg-white text-slate-700 border-slate-300 hover:bg-slate-100"
@@ -1124,6 +1124,48 @@ export function GuardianPortalModule() {
                   ))}
                 </div>
               </div>
+
+              {/* Mobile Cards for Detailed Breakdown */}
+              <div className="sm:hidden divide-y divide-slate-200">
+                {subjectRows.map((row) => {
+                  const entry = row.bimMap.get(detailBimestre);
+                  return (
+                    <div key={row.disciplina} className="p-3.5 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-extrabold text-slate-950 truncate">
+                          {row.disciplina === "Geral"
+                            ? "Avaliação Geral"
+                            : row.disciplina}
+                        </p>
+                        <span className="text-xs font-extrabold text-indigo-700 shrink-0">
+                          Média: {formatScore(entry?.media)}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-1.5 text-center text-[11px]">
+                        <div className="rounded-lg bg-slate-50 border border-slate-200 py-1.5">
+                          <p className="text-[10px] font-bold text-slate-500">Av. 1</p>
+                          <p className="font-bold text-slate-900">{formatScore(entry?.nota1)}</p>
+                        </div>
+                        <div className="rounded-lg bg-slate-50 border border-slate-200 py-1.5">
+                          <p className="text-[10px] font-bold text-slate-500">Av. 2</p>
+                          <p className="font-bold text-slate-900">{formatScore(entry?.nota2)}</p>
+                        </div>
+                        <div className="rounded-lg bg-amber-50/70 border border-amber-200 py-1.5">
+                          <p className="text-[10px] font-bold text-amber-700">Rec.</p>
+                          <p className="font-bold text-amber-900">{formatScore(entry?.recuperacao)}</p>
+                        </div>
+                      </div>
+                      {entry?.observacao && (
+                        <p className="text-[11px] text-slate-600 break-words">
+                          {entry.observacao}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="hidden sm:block overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 font-bold uppercase text-slate-500">
@@ -1165,6 +1207,7 @@ export function GuardianPortalModule() {
                   })}
                 </tbody>
               </table>
+              </div>
             </div>
           )}
         </div>
