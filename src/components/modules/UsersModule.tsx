@@ -149,30 +149,36 @@ export function UsersModule() {
   };
 
   const studentClassroomOptions = useMemo(() => {
-    const set = new Set<string>();
+    const counts = new Map<string, number>();
     for (const st of students) {
-      if (st.classroomName) set.add(st.classroomName);
+      if (st.classroomName) {
+        counts.set(st.classroomName, (counts.get(st.classroomName) ?? 0) + 1);
+      }
     }
-    return Array.from(set).sort((a, b) => a.localeCompare(b, "pt-BR"));
+    return Array.from(counts.entries())
+      .sort(([a], [b]) => a.localeCompare(b, "pt-BR"))
+      .map(([name, count]) => ({ name, count }));
   }, [students]);
 
   const filteredModalStudents = useMemo(() => {
     const q = studentSearchQuery.trim().toLowerCase();
-    return students.filter((st) => {
-      if (studentClassroomFilter === "__sem_turma__") {
-        if (st.classroomName) return false;
-      } else if (studentClassroomFilter !== "todas") {
-        if (st.classroomName !== studentClassroomFilter) return false;
-      }
-      if (q) {
-        return (
-          st.nome.toLowerCase().includes(q) ||
-          st.matricula.toLowerCase().includes(q) ||
-          (st.classroomName ?? "").toLowerCase().includes(q)
-        );
-      }
-      return true;
-    });
+    return students
+      .filter((st) => {
+        if (studentClassroomFilter === "__sem_turma__") {
+          if (st.classroomName) return false;
+        } else if (studentClassroomFilter !== "todas") {
+          if (st.classroomName !== studentClassroomFilter) return false;
+        }
+        if (q) {
+          return (
+            st.nome.toLowerCase().includes(q) ||
+            st.matricula.toLowerCase().includes(q) ||
+            (st.classroomName ?? "").toLowerCase().includes(q)
+          );
+        }
+        return true;
+      })
+      .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
   }, [students, studentClassroomFilter, studentSearchQuery]);
 
   const selectedModalStudent = useMemo(
@@ -972,13 +978,18 @@ export function UsersModule() {
                       </label>
                       <select
                         value={studentClassroomFilter}
-                        onChange={(e) => setStudentClassroomFilter(e.target.value)}
+                        onChange={(e) => {
+                          setStudentClassroomFilter(e.target.value);
+                          setStudentSearchQuery("");
+                        }}
                         className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
                       >
-                        <option value="todas">Todas as turmas</option>
+                        <option value="todas">
+                          Todas as turmas ({students.length})
+                        </option>
                         {studentClassroomOptions.map((room) => (
-                          <option key={room} value={room}>
-                            {room}
+                          <option key={room.name} value={room.name}>
+                            {room.name} ({room.count} aluno{room.count === 1 ? "" : "s"})
                           </option>
                         ))}
                         <option value="__sem_turma__">Sem turma vinculada</option>
