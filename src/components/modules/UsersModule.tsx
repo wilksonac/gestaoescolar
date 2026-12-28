@@ -77,7 +77,7 @@ const PERMISSION_LABEL_MAP = new Map(
 );
 
 export function UsersModule() {
-  const { activeSchool, user: currentUser, showToast } = useRole();
+  const { activeSchool, user: currentUser, showToast, setActiveModule } = useRole();
   const [users, setUsers] = useState<SchoolUserDto[]>([]);
   const [students, setStudents] = useState<StudentOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -624,7 +624,7 @@ export function UsersModule() {
                 <label className="block text-xs font-bold text-slate-700">
                   Nível de Acesso / Perfil
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   {(
                     [
                       {
@@ -638,12 +638,6 @@ export function UsersModule() {
                         title: "Colaborador da Direção",
                         desc: "Autonomia limitada por módulo",
                         icon: UserCog,
-                      },
-                      {
-                        id: "professor",
-                        title: "Professor",
-                        desc: "Chamada, notas e ocorrências",
-                        icon: UserCheck,
                       },
                       {
                         id: "responsavel",
@@ -685,6 +679,27 @@ export function UsersModule() {
                     );
                   })}
                 </div>
+                {!editingUser && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-50/70 border border-emerald-200 px-3.5 py-2.5 text-[11px] text-emerald-950">
+                    <span className="flex items-center gap-1.5 font-medium">
+                      <UserCheck className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
+                      <span>
+                        <strong>Professores</strong> devem ser cadastrados na aba{" "}
+                        <strong>Professores</strong> (o acesso é gerado automaticamente).
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setModalOpen(false);
+                        setActiveModule("professores");
+                      }}
+                      className="rounded-lg bg-emerald-600 hover:bg-emerald-700 px-2.5 py-1 text-[11px] font-bold text-white shrink-0 cursor-pointer"
+                    >
+                      Ir para Professores →
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Basic Fields */}
