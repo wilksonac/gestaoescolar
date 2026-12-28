@@ -46,6 +46,7 @@ interface StudentOption {
   id: string;
   nome: string;
   matricula: string;
+  classroomName: string | null;
 }
 
 type AccessKind = "superuser" | "staff" | "professor" | "responsavel";
@@ -89,6 +90,8 @@ export function UsersModule() {
   const [form, setForm] = useState<UserFormState>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [studentClassroomFilter, setStudentClassroomFilter] = useState<string>("todas");
+  const [studentSearchQuery, setStudentSearchQuery] = useState<string>("");
 
   const canManage =
     currentUser?.role === "admin" ||
@@ -113,11 +116,19 @@ export function UsersModule() {
         const sData = await studentsRes.json();
         setStudents(
           Array.isArray(sData.students)
-            ? sData.students.map((s: { id: string; nome: string; matricula: string }) => ({
-                id: s.id,
-                nome: s.nome,
-                matricula: s.matricula,
-              }))
+            ? sData.students.map(
+                (s: {
+                  id: string;
+                  nome: string;
+                  matricula: string;
+                  classroom?: { nome?: string | null } | null;
+                }) => ({
+                  id: s.id,
+                  nome: s.nome,
+                  matricula: s.matricula,
+                  classroomName: s.classroom?.nome ?? null,
+                })
+              )
             : []
         );
       }
@@ -136,6 +147,38 @@ export function UsersModule() {
     if (u.role === "direcao") return u.isSchoolAdmin ? "superuser" : "staff";
     return u.role;
   };
+
+  const studentClassroomOptions = useMemo(() => {
+    const set = new Set<string>();
+    for (const st of students) {
+      if (st.classroomName) set.add(st.classroomName);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  }, [students]);
+
+  const filteredModalStudents = useMemo(() => {
+    const q = studentSearchQuery.trim().toLowerCase();
+    return students.filter((st) => {
+      if (studentClassroomFilter === "__sem_turma__") {
+        if (st.classroomName) return false;
+      } else if (studentClassroomFilter !== "todas") {
+        if (st.classroomName !== studentClassroomFilter) return false;
+      }
+      if (q) {
+        return (
+          st.nome.toLowerCase().includes(q) ||
+          st.matricula.toLowerCase().includes(q) ||
+          (st.classroomName ?? "").toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [students, studentClassroomFilter, studentSearchQuery]);
+
+  const selectedModalStudent = useMemo(
+    () => students.find((st) => st.id === form.studentId) ?? null,
+    [students, form.studentId]
+  );
 
   const filteredUsers = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -880,28 +923,118 @@ export function UsersModule() {
 
               {/* Student Link for Responsavel */}
               {form.accessKind === "responsavel" && (
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-700">
-                    Aluno vinculado *
-                  </label>
-                  <select
-                    required
-                    value={form.studentId}
-                    onChange={(e) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        studentId: e.target.value,
-                      }))
-                    }
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
-                  >
-                    <option value="">Selecione um aluno...</option>
-                    {students.map((st) => (
-                      <option key={st.id} value={st.id}>
-                        {st.nome} ({st.matricula})
-                      </option>
-                    ))}
-                  </select>
+                <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="block text-xs font-extrabold text-slate-800">
+                      Aluno vinculado *
+                    </label>
+                    <span className="text-[11px] font-semibold text-slate-500">
+                      {filteredModalStudents.length} de {students.length} aluno
+                      {students.length === 1 ? "" : "s"}
+                    </span>
+                  </div>
+
+                  {selectedModalStudent && (
+                    <div className="flex items-center justify-between gap-2 rounded-xl bg-indigo-50 border border-indigo-200 px-3 py-2 text-xs">
+                      <div className="min-w-0">
+                        <span className="font-extrabold text-indigo-950 truncate block">
+                          Selecionado: {selectedModalStudent.nome}
+                        </span>
+                        <span className="text-[11px] text-indigo-700">
+                          {selectedModalStudent.classroomName ?? "Sem turma"} • Matrícula{" "}
+                          {selectedModalStudent.matricula}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setForm((prev) => ({ ...prev, studentId: "" }))
+                        }
+                        className="text-[11px] font-bold text-indigo-700 hover:underline shrink-0 cursor-pointer"
+                      >
+                        Trocar
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                        1. Filtrar por turma
+                      </label>
+                      <select
+                        value={studentClassroomFilter}
+                        onChange={(e) => setStudentClassroomFilter(e.target.value)}
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                      >
+                        <option value="todas">Todas as turmas</option>
+                        {studentClassroomOptions.map((room) => (
+                          <option key={room} value={room}>
+                            {room}
+                          </option>
+                        ))}
+                        <option value="__sem_turma__">Sem turma vinculada</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                        2. Buscar por nome ou matrícula
+                      </label>
+                      <div className="relative">
+                        <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          value={studentSearchQuery}
+                          onChange={(e) => setStudentSearchQuery(e.target.value)}
+                          placeholder="Digite o nome do aluno..."
+                          className="w-full rounded-xl border border-slate-300 bg-white pl-8 pr-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="max-h-44 overflow-y-auto rounded-xl border border-slate-200 bg-white divide-y divide-slate-100">
+                    {filteredModalStudents.length === 0 ? (
+                      <p className="p-3 text-center text-xs text-slate-500">
+                        Nenhum aluno encontrado com esse filtro.
+                      </p>
+                    ) : (
+                      filteredModalStudents.slice(0, 60).map((st) => {
+                        const isSelected = form.studentId === st.id;
+                        return (
+                          <button
+                            key={st.id}
+                            type="button"
+                            onClick={() =>
+                              setForm((prev) => ({ ...prev, studentId: st.id }))
+                            }
+                            className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors cursor-pointer ${
+                              isSelected
+                                ? "bg-indigo-50 text-indigo-950 font-bold"
+                                : "hover:bg-slate-50 text-slate-800"
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate font-semibold">{st.nome}</p>
+                              <p className="text-[10px] text-slate-500 truncate">
+                                {st.classroomName ?? "Sem turma"} • Matrícula {st.matricula}
+                              </p>
+                            </div>
+                            {isSelected && (
+                              <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] font-bold text-white shrink-0">
+                                Selecionado
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                  {filteredModalStudents.length > 60 && (
+                    <p className="text-[10px] text-slate-500">
+                      Mostrando 60 de {filteredModalStudents.length} resultados. Digite o nome ou escolha uma turma para refinar.
+                    </p>
+                  )}
                 </div>
               )}
 
