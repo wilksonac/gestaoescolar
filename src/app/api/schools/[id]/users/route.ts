@@ -223,6 +223,42 @@ export async function POST(
       },
     });
 
+    // When creating a professor user, ensure a matching Teacher record exists so they appear in Professors & Allocation
+    if (role === "professor") {
+      const existingTeacher = await prisma.teacher.findFirst({
+        where: {
+          schoolId,
+          OR: [{ email }, { nome }],
+        },
+        select: { id: true },
+      });
+      if (!existingTeacher) {
+        const rawSubjects = cargo
+          ? cargo
+              .split(/[,;/]+/)
+              .map((s) => s.trim())
+              .filter(Boolean)
+          : [];
+        const isPolivalente =
+          rawSubjects.length === 0 ||
+          rawSubjects.some((s) => s.toLowerCase().includes("polivalente"));
+        await prisma.teacher.create({
+          data: {
+            schoolId,
+            nome,
+            email,
+            formacao: cargo,
+            tipoAtuacao: isPolivalente ? "polivalente" : "disciplinas",
+            disciplinas: JSON.stringify(
+              isPolivalente ? [] : rawSubjects
+            ),
+            cargaHoraria: 20,
+            status: "ativo",
+          },
+        });
+      }
+    }
+
     await recordAuditLog({
       schoolId,
       userId: access.user.id,

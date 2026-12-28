@@ -706,17 +706,45 @@ export function UsersModule() {
                 </div>
                 <div className="space-y-1">
                   <label className="block text-xs font-bold text-slate-700">
-                    Cargo / Função
+                    {form.accessKind === "professor"
+                      ? "Matéria / Disciplina"
+                      : "Cargo / Função"}
                   </label>
                   <input
                     type="text"
+                    list={
+                      form.accessKind === "professor"
+                        ? "professor-subjects-datalist"
+                        : undefined
+                    }
                     value={form.cargo}
                     onChange={(e) =>
                       setForm((prev) => ({ ...prev, cargo: e.target.value }))
                     }
-                    placeholder="Ex: Auxiliar de Secretaria"
+                    placeholder={
+                      form.accessKind === "professor"
+                        ? "Ex: Matemática, Português ou Polivalente"
+                        : "Ex: Auxiliar de Secretaria"
+                    }
                     className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
                   />
+                  {form.accessKind === "professor" && (
+                    <datalist id="professor-subjects-datalist">
+                      <option value="Polivalente (Regente)" />
+                      <option value="Matemática" />
+                      <option value="Português" />
+                      <option value="Ciências" />
+                      <option value="História" />
+                      <option value="Geografia" />
+                      <option value="Inglês" />
+                      <option value="Educação Física" />
+                      <option value="Artes" />
+                      <option value="Física" />
+                      <option value="Química" />
+                      <option value="Biologia" />
+                      <option value="Redação" />
+                    </datalist>
+                  )}
                 </div>
                 <div className="space-y-1">
                   <label className="block text-xs font-bold text-slate-700">

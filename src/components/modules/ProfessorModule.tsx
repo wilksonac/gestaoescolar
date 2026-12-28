@@ -116,7 +116,7 @@ export function ProfessorModule() {
     setLoadingBase(true);
     try {
       const bimestre = normalizeBimestre(activeSchool.bimestreAtual);
-      const [tRes, cRes, sRes, attSumRes, grdSumRes] = await Promise.all([
+      const [tRes, cRes, sRes, attSumRes, grdSumRes] = await Promise.allSettled([
         fetch(`/api/schools/${activeSchool.id}/teachers`, { cache: "no-store" }),
         fetch(`/api/schools/${activeSchool.id}/classrooms`, { cache: "no-store" }),
         fetch(`/api/schools/${activeSchool.id}/students`, { cache: "no-store" }),
@@ -128,27 +128,27 @@ export function ProfessorModule() {
       ]);
 
       let loadedTeachers: TeacherRecord[] = [];
-      if (tRes.ok) {
-        const d = await tRes.json();
+      if (tRes.status === "fulfilled" && tRes.value.ok) {
+        const d = await tRes.value.json();
         loadedTeachers = d.teachers ?? [];
         setTeachers(loadedTeachers);
       }
-      if (cRes.ok) {
-        const d = await cRes.json();
+      if (cRes.status === "fulfilled" && cRes.value.ok) {
+        const d = await cRes.value.json();
         setClassrooms(d.classrooms ?? []);
       }
-      if (sRes.ok) {
-        const d = await sRes.json();
+      if (sRes.status === "fulfilled" && sRes.value.ok) {
+        const d = await sRes.value.json();
         setStudents(d.students ?? []);
       }
-      if (attSumRes.ok) {
-        const d = await attSumRes.json();
+      if (attSumRes.status === "fulfilled" && attSumRes.value.ok) {
+        const d = await attSumRes.value.json();
         if (d.summary?.overallFrequencyPct !== undefined) {
           setOverallFreqPct(d.summary.overallFrequencyPct);
         }
       }
-      if (grdSumRes.ok) {
-        const d = await grdSumRes.json();
+      if (grdSumRes.status === "fulfilled" && grdSumRes.value.ok) {
+        const d = await grdSumRes.value.json();
         setOverallAvgGrade(d.summary?.overallAverage ?? null);
       }
 
