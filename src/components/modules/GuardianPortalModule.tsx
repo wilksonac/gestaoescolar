@@ -89,6 +89,7 @@ export function GuardianPortalModule() {
   const [respondingId, setRespondingId] = useState<string | null>(null);
   const [authNotes, setAuthNotes] = useState<Record<string, string>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [receiptInvoice, setReceiptInvoice] = useState<InvoiceRecord | null>(null);
   const [detailBimestre, setDetailBimestre] = useState<string>(
     activeSchool.bimestreAtual || "2º Bimestre"
   );
@@ -1366,7 +1367,7 @@ export function GuardianPortalModule() {
                         {inv.formaPagamento?.toUpperCase() ?? "PIX"}
                       </p>
                     </div>
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                       <span className="text-sm font-extrabold text-slate-900">
                         {formatBRL(inv.valorFinal)}
                       </span>
@@ -1374,6 +1375,14 @@ export function GuardianPortalModule() {
                         <CheckCircle2 className="h-3 w-3" />
                         Pago
                       </span>
+                      <button
+                        type="button"
+                        onClick={() => setReceiptInvoice(inv)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-800 cursor-pointer"
+                      >
+                        <Printer className="h-3 w-3 text-indigo-600" />
+                        <span>Recibo / PDF</span>
+                      </button>
                     </div>
                   </div>
                 ))}
@@ -1387,6 +1396,119 @@ export function GuardianPortalModule() {
               <strong>Garantia Lei 9.870/99:</strong> O acesso ao boletim, notas e atividades do aluno permanece sempre liberado independentemente da situação financeira.
             </span>
           </div>
+
+          {/* Printable Receipt Modal (P1-4) */}
+          {receiptInvoice && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs print:bg-white print:p-0">
+              <div className="report-card-printable w-full max-w-lg rounded-2xl bg-white border border-slate-300 shadow-2xl overflow-hidden">
+                <div className="flex items-center justify-between px-5 py-4 bg-slate-50 border-b border-slate-200 print:hidden">
+                  <h3 className="text-sm font-extrabold text-slate-950">
+                    Comprovante de Pagamento
+                  </h3>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => window.print()}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+                    >
+                      <Printer className="h-3.5 w-3.5" />
+                      <span>Imprimir / PDF</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setReceiptInvoice(null)}
+                      className="rounded-lg p-1 text-slate-500 hover:bg-slate-200 cursor-pointer"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="p-6 space-y-5">
+                  <div className="border-b border-slate-200 pb-4 flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">
+                        Recibo Oficial de Mensalidade
+                      </p>
+                      <h4 className="text-lg font-extrabold text-slate-950 mt-0.5">
+                        {activeSchool.nome}
+                      </h4>
+                      <p className="text-xs text-slate-600">{activeSchool.cidade}</p>
+                    </div>
+                    <span className="rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-xs font-extrabold text-emerald-700">
+                      QUITADO
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 text-xs">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase text-slate-500">
+                        Nº do Recibo
+                      </p>
+                      <p className="font-mono font-bold text-slate-900 mt-0.5">
+                        #REC-{receiptInvoice.id.slice(-6).toUpperCase()}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-bold uppercase text-slate-500">
+                        Data do Pagamento
+                      </p>
+                      <p className="font-bold text-slate-900 mt-0.5">
+                        {formatDateBR(receiptInvoice.pagoEm)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-bold uppercase text-slate-500">
+                        Aluno
+                      </p>
+                      <p className="font-bold text-slate-900 mt-0.5">
+                        {currentStudent?.nome}
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        Matrícula {currentStudent?.matricula} •{" "}
+                        {currentStudent?.classroom?.nome ?? "—"}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-bold uppercase text-slate-500">
+                        Responsável Financeiro
+                      </p>
+                      <p className="font-bold text-slate-900 mt-0.5">
+                        {receiptInvoice.financialGuardianName}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-2 text-xs">
+                    <div className="flex justify-between">
+                      <span className="text-slate-600">Referência:</span>
+                      <span className="font-bold text-slate-900">
+                        {receiptInvoice.descricao} ({receiptInvoice.competencia})
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-600">Forma de pagamento:</span>
+                      <span className="font-bold text-slate-900 uppercase">
+                        {receiptInvoice.formaPagamento ?? "PIX"}
+                      </span>
+                    </div>
+                    <div className="flex justify-between pt-2 border-t border-slate-200 text-sm">
+                      <span className="font-extrabold text-slate-900">
+                        Valor Pago:
+                      </span>
+                      <span className="font-extrabold text-emerald-700">
+                        {formatBRL(receiptInvoice.valorFinal)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <p className="text-[10px] text-slate-500 text-center pt-2 border-t border-slate-200">
+                    Documento gerado eletronicamente por {activeSchool.nome} • Válido como comprovante de quitação.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

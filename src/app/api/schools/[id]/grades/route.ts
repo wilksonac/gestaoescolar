@@ -156,51 +156,91 @@ export async function POST(
     );
     const ownedStudents = await prisma.student.findMany({
       where: { schoolId, id: { in: requestedIds } },
-      select: { id: true },
+      select: { id: true, nome: true },
     });
-    const ownedSet = new Set(ownedStudents.map((s) => s.id));
+    const ownedMap = new Map(ownedStudents.map((s) => [s.id, s.nome]));
 
-    const operations = validEntries
-      .filter((entry: { studentId: string }) => ownedSet.has(entry.studentId))
-      .map(
-        (entry: {
-          studentId: string;
-          nota1?: unknown;
-          nota2?: unknown;
-          recuperacao?: unknown;
-          observacao?: string | null;
-        }) => {
-          const nota1 = clampGrade(entry.nota1);
-          const nota2 = clampGrade(entry.nota2);
-          const recuperacao = clampGrade(entry.recuperacao);
-          const media = calculateGradeAverage(nota1, nota2, recuperacao);
-          const observacao = clampOptionalString(entry.observacao, 300);
+    const parseStrictGrade = (
+      raw: unknown,
+      fieldLabel: string,
+      studentName: string
+    ): { ok: true; value: number | null } | { ok: false; error: string } => {
+      if (raw === null || raw === undefined || raw === "") {
+        return { ok: true, value: null };
+      }
+      const normalized =
+        typeof raw === "string" ? raw.trim().replace(",", ".") : raw;
+      if (normalized === "") return { ok: true, value: null };
+      const num = Number(normalized);
+      if (!Number.isFinite(num) || num < 0 || num > 10) {
+        return {
+          ok: false,
+          error: `Nota inválida em "${fieldLabel}" para ${studentName}: informe um número entre 0 e 10.`,
+        };
+      }
+      return { ok: true, value: Math.round(num * 10) / 10 };
+    };
 
-          return prisma.gradeRecord.upsert({
-            where: {
-              classroomId_studentId_bimestre_disciplina: {
-                classroomId,
-                studentId: entry.studentId,
-                bimestre,
-                disciplina,
-              },
-            },
-            update: { nota1, nota2, recuperacao, media, observacao },
-            create: {
-              schoolId,
-              classroomId,
-              studentId: entry.studentId,
-              bimestre,
-              disciplina,
-              nota1,
-              nota2,
-              recuperacao,
-              media,
-              observacao,
-            },
-          });
-        }
-      );
+    const validatedRows: Array<{
+      studentId: string;
+      nota1: number | null;
+      nota2: number | null;
+      recuperacao: number | null;
+      media: number | null;
+      observacao: string | null;
+    }> = [];
+
+    for (const entry of validEntries) {
+      const studentName = ownedMap.get(entry.studentId);
+      if (!studentName) continue;
+      const r1 = parseStrictGrade(entry.nota1, "Av. 1", studentName);
+      if (!r1.ok) return NextResponse.json({ error: r1.error }, { status: 400 });
+      const r2 = parseStrictGrade(entry.nota2, "Av. 2", studentName);
+      if (!r2.ok) return NextResponse.json({ error: r2.error }, { status: 400 });
+      const rRec = parseStrictGrade(entry.recuperacao, "Recuperação", studentName);
+      if (!rRec.ok) return NextResponse.json({ error: rRec.error }, { status: 400 });
+
+      validatedRows.push({
+        studentId: entry.studentId,
+        nota1: r1.value,
+        nota2: r2.value,
+        recuperacao: rRec.value,
+        media: calculateGradeAverage(r1.value, r2.value, rRec.value),
+        observacao: clampOptionalString(entry.observacao, 300),
+      });
+    }
+
+    const operations = validatedRows.map((entry) => {
+      return prisma.gradeRecord.upsert({
+        where: {
+          classroomId_studentId_bimestre_disciplina: {
+            classroomId,
+            studentId: entry.studentId,
+            bimestre,
+            disciplina,
+          },
+        },
+        update: {
+          nota1: entry.nota1,
+          nota2: entry.nota2,
+          recuperacao: entry.recuperacao,
+          media: entry.media,
+          observacao: entry.observacao,
+        },
+        create: {
+          schoolId,
+          classroomId,
+          studentId: entry.studentId,
+          bimestre,
+          disciplina,
+          nota1: entry.nota1,
+          nota2: entry.nota2,
+          recuperacao: entry.recuperacao,
+          media: entry.media,
+          observacao: entry.observacao,
+        },
+      });
+    });
 
     const saved = await prisma.$transaction(operations);
 

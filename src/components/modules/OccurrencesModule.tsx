@@ -59,7 +59,8 @@ function getTodayIso(): string {
 }
 
 export function OccurrencesModule() {
-  const { activeSchool, showToast } = useRole();
+  const { user, activeSchool, showToast } = useRole();
+  const isRealProfessor = user?.role === "professor";
 
   const [occurrences, setOccurrences] = useState<StudentOccurrenceRecord[]>([]);
   const [students, setStudents] = useState<StudentRecord[]>([]);
@@ -73,7 +74,7 @@ export function OccurrencesModule() {
   // Modal
   const [modalOpen, setModalOpen] = useState<boolean>(false);
   const [studentId, setStudentId] = useState<string>("");
-  const [teacherName, setTeacherName] = useState<string>("Prof. Carlos Eduardo");
+  const [teacherName, setTeacherName] = useState<string>("");
   const [tipo, setTipo] = useState<OccurrenceCategory>("elogio");
   const [titulo, setTitulo] = useState<string>("");
   const [descricao, setDescricao] = useState<string>("");
@@ -100,24 +101,39 @@ export function OccurrencesModule() {
         const d = await occRes.json();
         setOccurrences(d.occurrences ?? []);
       }
-      if (stuRes.ok) {
-        const d = await stuRes.json();
-        const activeList: StudentRecord[] = (d.students ?? []).filter(
-          (s: StudentRecord) => s.status === "ativo"
-        );
-        setStudents(activeList);
-        setStudentId((prev) => prev || activeList[0]?.id || "");
-      }
+      let loadedTeachers: TeacherRecord[] = [];
       if (teaRes.ok) {
         const d = await teaRes.json();
-        const list: TeacherRecord[] = d.teachers ?? [];
-        setTeachers(list);
-        if (list.length > 0) {
-          const carlos = list.find((t) =>
-            t.nome.toLowerCase().includes("carlos eduardo")
+        loadedTeachers = d.teachers ?? [];
+        setTeachers(loadedTeachers);
+      }
+
+      if (stuRes.ok) {
+        const d = await stuRes.json();
+        let activeList: StudentRecord[] = (d.students ?? []).filter(
+          (s: StudentRecord) => s.status === "ativo"
+        );
+        if (isRealProfessor && user) {
+          const me = loadedTeachers.find(
+            (t) =>
+              (t.email &&
+                t.email.trim().toLowerCase() === user.email.trim().toLowerCase()) ||
+              t.nome.trim().toLowerCase() === user.nome.trim().toLowerCase()
           );
-          setTeacherName((prev) => prev || carlos?.nome || list[0].nome);
+          const myRoomIds = new Set(
+            (me?.assignedClassrooms ?? []).map((a) => a.classroomId)
+          );
+          activeList = activeList.filter(
+            (s) => s.classroomId && myRoomIds.has(s.classroomId)
+          );
         }
+        setStudents(activeList);
+      }
+
+      if (isRealProfessor && user) {
+        setTeacherName(user.nome);
+      } else if (loadedTeachers.length > 0) {
+        setTeacherName((prev) => prev || user?.nome || loadedTeachers[0].nome);
       }
     } finally {
       setLoading(false);
@@ -397,6 +413,7 @@ export function OccurrencesModule() {
                     onChange={(e) => setStudentId(e.target.value)}
                     className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-900 bg-white"
                   >
+                    <option value="">Selecione o aluno...</option>
                     {students.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.nome} ({s.classroom?.nome ?? "Sem turma"})
@@ -409,17 +426,23 @@ export function OccurrencesModule() {
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">
                     Professor responsável
                   </label>
-                  <select
-                    value={teacherName}
-                    onChange={(e) => setTeacherName(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-900 bg-white"
-                  >
-                    {teachers.map((t) => (
-                      <option key={t.id} value={t.nome}>
-                        {t.nome}
-                      </option>
-                    ))}
-                  </select>
+                  {isRealProfessor ? (
+                    <div className="w-full rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-900">
+                      {user?.nome}
+                    </div>
+                  ) : (
+                    <select
+                      value={teacherName}
+                      onChange={(e) => setTeacherName(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-900 bg-white"
+                    >
+                      {teachers.map((t) => (
+                        <option key={t.id} value={t.nome}>
+                          {t.nome}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
               </div>
 

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import {
+  getTodayBrazilIso,
   normalizeInvoiceStatus,
   normalizePaymentMethod,
 } from "@/lib/academic";
@@ -47,18 +48,26 @@ export async function PATCH(
     let formaPagamento = existing.formaPagamento;
     let pagoEm = existing.pagoEm;
 
+    let observacaoUpdate: string | null | undefined = undefined;
+
     if (nextStatus === "pago") {
       formaPagamento =
         normalizePaymentMethod(body.formaPagamento) ??
         normalizePaymentMethod(existing.formaPagamento) ??
-        "pix";
+        "dinheiro";
       pagoEm =
         typeof body.pagoEm === "string" && body.pagoEm.trim()
           ? body.pagoEm.trim()
-          : existing.pagoEm ?? getTodayIso();
+          : existing.pagoEm ?? getTodayBrazilIso();
+      if (existing.status !== "pago" && body.observacao === undefined) {
+        observacaoUpdate = `Baixa confirmada por ${access.user.nome} em ${pagoEm}`;
+      }
     } else if (nextStatus === "pendente" || nextStatus === "atrasado") {
       formaPagamento = null;
       pagoEm = null;
+      if (existing.status === "pago" && body.observacao === undefined) {
+        observacaoUpdate = `Estornado por ${access.user.nome} em ${getTodayBrazilIso()}`;
+      }
     }
 
     const valor =
@@ -95,6 +104,8 @@ export async function PATCH(
             ? typeof body.observacao === "string" && body.observacao.trim()
               ? body.observacao.trim()
               : null
+            : observacaoUpdate !== undefined
+            ? observacaoUpdate
             : existing.observacao,
       },
     });

@@ -477,6 +477,13 @@ export function AcademicModule() {
       );
       return;
     }
+    if (!studentForm.classroomId) {
+      showToast(
+        "Turma obrigatória",
+        "Selecione a turma em que o aluno será matriculado."
+      );
+      return;
+    }
     if (!studentForm.dataNascimento.trim()) {
       showToast(
         "Data de nascimento obrigatória",
@@ -1578,6 +1585,7 @@ export function AcademicModule() {
                         }))
                       }
                       className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                      required
                     >
                       <option value="">Selecione a turma...</option>
                       {classrooms.map((c) => (

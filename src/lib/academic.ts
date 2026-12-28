@@ -7,7 +7,7 @@ export type TeacherType = "polivalente" | "disciplinas" | "ambos";
 export type TeacherStatus = "ativo" | "afastado" | "inativo";
 export type AttendanceStatus = "presente" | "falta" | "justificada";
 export type InvoiceStatus = "pago" | "pendente" | "atrasado" | "cancelado";
-export type PaymentMethod = "pix" | "boleto" | "cartao" | "dinheiro";
+export type PaymentMethod = "pix" | "boleto" | "cartao" | "dinheiro" | "transferencia";
 export type AnnouncementType = "comunicado" | "autorizacao";
 export type AuthorizationDecision = "autorizado" | "recusado";
 export type WhatsappDeliveryStatus = "entregue" | "lido" | "falha";
@@ -428,7 +428,8 @@ export function normalizePaymentMethod(value: unknown): PaymentMethod | null {
     value === "pix" ||
     value === "boleto" ||
     value === "cartao" ||
-    value === "dinheiro"
+    value === "dinheiro" ||
+    value === "transferencia"
   ) {
     return value;
   }

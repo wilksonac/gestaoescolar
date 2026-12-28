@@ -8,6 +8,7 @@ import {
 import {
   requireSchoolAccess,
   resolveRequestedGuardianStudentId,
+  resolveTeacherClassroomIds,
 } from "@/lib/auth";
 import { clampString } from "@/lib/security";
 
@@ -55,11 +56,26 @@ export async function GET(
     const onlyVisibleToFamily =
       isResponsavel || searchParams.get("familyOnly") === "true";
 
+    const isProfessor = access.user.role === "professor";
+    const allowedTeacherClassrooms = isProfessor
+      ? await resolveTeacherClassroomIds(schoolId, access.user)
+      : null;
+
     const rows = await prisma.studentOccurrence.findMany({
       where: {
         schoolId,
         ...(studentId ? { studentId } : {}),
         ...(onlyVisibleToFamily ? { visibleToFamily: true } : {}),
+        ...(isProfessor
+          ? {
+              classroomId: {
+                in:
+                  allowedTeacherClassrooms && allowedTeacherClassrooms.length > 0
+                    ? allowedTeacherClassrooms
+                    : ["__none__"],
+              },
+            }
+          : {}),
       },
       include: {
         student: {
@@ -130,6 +146,19 @@ export async function POST(
         { error: "Aluno não encontrado nesta escola." },
         { status: 404 }
       );
+    }
+
+    if (access.user.role === "professor") {
+      const allowedRooms = await resolveTeacherClassroomIds(schoolId, access.user);
+      if (!student.classroomId || !allowedRooms.includes(student.classroomId)) {
+        return NextResponse.json(
+          {
+            error:
+              "Acesso negado: você só pode registrar ocorrências para alunos das suas turmas.",
+          },
+          { status: 403 }
+        );
+      }
     }
 
     const created = await prisma.studentOccurrence.create({

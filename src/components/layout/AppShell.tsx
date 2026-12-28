@@ -14,6 +14,7 @@ import {
   FileSignature,
   FileSpreadsheet,
   GraduationCap,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   Megaphone,
@@ -33,6 +34,7 @@ import { isNavModuleEnabled, isRoleEnabled, PLAN_PRESETS } from "@/lib/modules";
 import { StaffPermission } from "@/lib/permissions";
 import { useRole } from "@/context/RoleContext";
 import { FirstAccessPasswordScreen } from "@/components/auth/FirstAccessPasswordScreen";
+import { ChangePasswordModal } from "@/components/auth/ChangePasswordModal";
 import { UserRole } from "@/types/school";
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -109,6 +111,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     selectSchool,
   } = useRole();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false);
 
   const isAdmin = user?.role === "admin";
   const isSchoolSuperuser =
@@ -301,6 +304,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <button
           type="button"
+          onClick={() => {
+            setMobileMenuOpen(false);
+            setChangePasswordOpen(true);
+          }}
+          className="w-full flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-[11px] font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 transition-colors cursor-pointer"
+        >
+          <KeyRound className="h-3.5 w-3.5 text-indigo-700" />
+          <span>Alterar minha senha</span>
+        </button>
+
+        <button
+          type="button"
           onClick={logout}
           className="w-full flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-[11px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors cursor-pointer"
         >
@@ -447,6 +462,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
               <button
                 type="button"
+                onClick={() => setChangePasswordOpen(true)}
+                title="Alterar minha senha"
+                aria-label="Alterar minha senha"
+                className="rounded-xl p-2 text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 transition-colors cursor-pointer"
+              >
+                <KeyRound className="h-4.5 w-4.5" />
+              </button>
+              <button
+                type="button"
                 onClick={logout}
                 title="Sair da conta"
                 aria-label="Sair da conta"
@@ -522,6 +546,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
         </>
+      )}
+      {changePasswordOpen && user && (
+        <ChangePasswordModal
+          userName={user.nome}
+          onClose={() => setChangePasswordOpen(false)}
+          onSuccess={() =>
+            showToast(
+              "Senha atualizada",
+              "Sua senha pessoal foi alterada com sucesso."
+            )
+          }
+        />
       )}
     </div>
   );

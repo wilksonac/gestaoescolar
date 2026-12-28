@@ -143,17 +143,23 @@ export async function POST(
         : null;
 
     let classroomEtapa: string | null = null;
-    if (classroomId) {
-      const validClassroom = await prisma.classroom.findFirst({
-        where: { id: classroomId, schoolId },
-        select: { id: true, etapa: true, nome: true },
-      });
-      if (!validClassroom) {
-        classroomId = null;
-      } else {
-        classroomEtapa = validClassroom.etapa;
-      }
+    if (!classroomId) {
+      return NextResponse.json(
+        { error: "Selecione a turma do aluno para concluir a matrícula." },
+        { status: 400 }
+      );
     }
+    const validClassroom = await prisma.classroom.findFirst({
+      where: { id: classroomId, schoolId },
+      select: { id: true, etapa: true, nome: true },
+    });
+    if (!validClassroom) {
+      return NextResponse.json(
+        { error: "Turma selecionada não encontrada nesta escola." },
+        { status: 400 }
+      );
+    }
+    classroomEtapa = validClassroom.etapa;
 
     const rawBirthDate =
       typeof body.dataNascimento === "string" ? body.dataNascimento.trim() : "";

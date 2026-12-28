@@ -562,6 +562,66 @@ export async function resolveRequestedGuardianStudentId(
   return allowedIds[0];
 }
 
+/**
+ * Resolves all Classroom IDs allocated to a professor (as regent or subject teacher).
+ */
+export async function resolveTeacherClassroomIds(
+  schoolId: string,
+  user: Pick<AuthUser, "email" | "nome">
+): Promise<string[]> {
+  const [teachers, classrooms] = await Promise.all([
+    prisma.teacher.findMany({
+      where: { schoolId },
+      select: { nome: true, email: true },
+    }),
+    prisma.classroom.findMany({
+      where: { schoolId },
+      select: {
+        id: true,
+        regentTeacherName: true,
+        subjectAssignments: true,
+      },
+    }),
+  ]);
+
+  const userEmail = user.email.trim().toLowerCase();
+  const userName = user.nome.trim().toLowerCase();
+  const matchedTeacher = teachers.find(
+    (t) =>
+      (t.email && t.email.trim().toLowerCase() === userEmail) ||
+      t.nome.trim().toLowerCase() === userName
+  );
+  const candidateNames = new Set<string>([userName]);
+  if (matchedTeacher?.nome) {
+    candidateNames.add(matchedTeacher.nome.trim().toLowerCase());
+  }
+
+  const allowedIds: string[] = [];
+  for (const room of classrooms) {
+    const regent = (room.regentTeacherName ?? "").trim().toLowerCase();
+    if (regent && candidateNames.has(regent)) {
+      allowedIds.push(room.id);
+      continue;
+    }
+    try {
+      const parsed = JSON.parse(room.subjectAssignments || "[]");
+      if (
+        Array.isArray(parsed) &&
+        parsed.some(
+          (item: { professor?: unknown }) =>
+            typeof item?.professor === "string" &&
+            candidateNames.has(item.professor.trim().toLowerCase())
+        )
+      ) {
+        allowedIds.push(room.id);
+      }
+    } catch {
+      // ignore malformed JSON
+    }
+  }
+  return allowedIds;
+}
+
 const globalForUserSeed = globalThis as unknown as {
   __geSeededUsersPromise?: Promise<void> | null;
 };

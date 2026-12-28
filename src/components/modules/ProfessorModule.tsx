@@ -449,17 +449,53 @@ export function ProfessorModule() {
     }));
   };
 
+  const isInvalidGradeInput = (raw: string | undefined): boolean => {
+    if (!raw || raw.trim() === "") return false;
+    const num = Number(raw.trim().replace(",", "."));
+    return !Number.isFinite(num) || num < 0 || num > 10;
+  };
+
   const saveGrades = async () => {
     if (!activeSlot || slotStudents.length === 0) return;
+
+    // Validate all inputs strictly (0 to 10) before calling API
+    for (const s of slotStudents) {
+      const d = gradeDrafts[s.id];
+      if (!d) continue;
+      const checks: Array<{ label: string; val: string }> = [
+        { label: "Av. 1", val: d.nota1 },
+        { label: "Av. 2", val: d.nota2 },
+        { label: "Recuperação", val: d.recuperacao },
+      ];
+      for (const c of checks) {
+        if (isInvalidGradeInput(c.val)) {
+          showToast(
+            `Nota inválida (${c.label})`,
+            `${s.nome}: "${c.val}" não é válido. Informe uma nota numérica entre 0 e 10.`
+          );
+          return;
+        }
+      }
+    }
+
     setSavingGrades(true);
     try {
       const entries = slotStudents.map((s) => {
         const d = gradeDrafts[s.id];
         return {
           studentId: s.id,
-          nota1: d?.nota1 === "" ? null : Number(d?.nota1),
-          nota2: d?.nota2 === "" ? null : Number(d?.nota2),
-          recuperacao: d?.recuperacao === "" ? null : Number(d?.recuperacao),
+          nota1:
+            !d?.nota1 || d.nota1.trim() === ""
+              ? null
+              : Number(d.nota1.trim().replace(",", ".")),
+          nota2:
+            !d?.nota2 || d.nota2.trim() === ""
+              ? null
+              : Number(d.nota2.trim().replace(",", ".")),
+          recuperacao:
+            !d?.recuperacao || d.recuperacao.trim() === ""
+              ? null
+              : Number(d.recuperacao.trim().replace(",", ".")),
           observacao: d?.observacao ?? "",
         };
       });

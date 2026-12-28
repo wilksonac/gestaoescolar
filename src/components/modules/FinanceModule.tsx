@@ -64,6 +64,7 @@ const PAYMENT_LABELS: Record<PaymentMethod, string> = {
   boleto: "Boleto",
   cartao: "Cartão",
   dinheiro: "Dinheiro",
+  transferencia: "Transferência",
 };
 
 export function FinanceModule() {
@@ -97,6 +98,9 @@ export function FinanceModule() {
   const [pixModalInvoice, setPixModalInvoice] = useState<InvoiceRecord | null>(null);
   const [payConfirmInvoice, setPayConfirmInvoice] = useState<InvoiceRecord | null>(null);
   const [payConfirmMethod, setPayConfirmMethod] = useState<PaymentMethod>("dinheiro");
+  const [payConfirmDate, setPayConfirmDate] = useState<string>(() =>
+    new Date().toISOString().slice(0, 10)
+  );
   const [copiedPix, setCopiedPix] = useState<boolean>(false);
 
   const [batchModalOpen, setBatchModalOpen] = useState<boolean>(false);
@@ -177,7 +181,8 @@ export function FinanceModule() {
 
   const markAsPaid = async (
     inv: InvoiceRecord,
-    method: PaymentMethod = "pix"
+    method: PaymentMethod = "dinheiro",
+    pagoEm?: string
   ) => {
     setSaving(true);
     try {
@@ -186,7 +191,11 @@ export function FinanceModule() {
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ status: "pago", formaPagamento: method }),
+          body: JSON.stringify({
+            status: "pago",
+            formaPagamento: method,
+            ...(pagoEm ? { pagoEm } : {}),
+          }),
         }
       );
       if (!res.ok) {
@@ -195,7 +204,11 @@ export function FinanceModule() {
       }
       showToast(
         "Pagamento confirmado",
-        `${inv.studentName} — ${formatBRL(inv.valorFinal)} recebido via ${PAYMENT_LABELS[method]}.`
+        `${inv.studentName} — ${formatBRL(
+          inv.status === "atrasado" && inv.valorAtualizado
+            ? inv.valorAtualizado
+            : inv.valorFinal
+        )} recebido via ${PAYMENT_LABELS[method]}.`
       );
       setPixModalInvoice(null);
       await loadInvoices();
@@ -205,6 +218,13 @@ export function FinanceModule() {
   };
 
   const reopenInvoice = async (inv: InvoiceRecord) => {
+    if (
+      !window.confirm(
+        `Confirmar estorno da cobrança "${inv.descricao}" de ${inv.studentName}? Ela voltará para em aberto e o estorno ficará registrado.`
+      )
+    ) {
+      return;
+    }
     setSaving(true);
     try {
       const res = await fetch(
@@ -966,25 +986,43 @@ export function FinanceModule() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Data do pagamento *
+                </label>
+                <input
+                  type="date"
+                  value={payConfirmDate}
+                  onChange={(e) => setPayConfirmDate(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-900 focus:border-emerald-600 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
                   Forma de pagamento recebida *
                 </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {(["dinheiro", "pix", "cartao", "boleto"] as PaymentMethod[]).map(
-                    (method) => (
-                      <button
-                        key={method}
-                        type="button"
-                        onClick={() => setPayConfirmMethod(method)}
-                        className={`rounded-xl border px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
-                          payConfirmMethod === method
-                            ? "border-emerald-600 bg-emerald-50 text-emerald-800 ring-2 ring-emerald-600/20"
-                            : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                        }`}
-                      >
-                        {PAYMENT_LABELS[method]}
-                      </button>
-                    )
-                  )}
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {(
+                    [
+                      "dinheiro",
+                      "pix",
+                      "cartao",
+                      "boleto",
+                      "transferencia",
+                    ] as PaymentMethod[]
+                  ).map((method) => (
+                    <button
+                      key={method}
+                      type="button"
+                      onClick={() => setPayConfirmMethod(method)}
+                      className={`rounded-xl border px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
+                        payConfirmMethod === method
+                          ? "border-emerald-600 bg-emerald-50 text-emerald-800 ring-2 ring-emerald-600/20"
+                          : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                      }`}
+                    >
+                      {PAYMENT_LABELS[method]}
+                    </button>
+                  ))}
                 </div>
               </div>
 
@@ -1002,7 +1040,7 @@ export function FinanceModule() {
                   onClick={async () => {
                     const target = payConfirmInvoice;
                     setPayConfirmInvoice(null);
-                    await markAsPaid(target, payConfirmMethod);
+                    await markAsPaid(target, payConfirmMethod, payConfirmDate);
                   }}
                   className="rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs font-bold text-white cursor-pointer disabled:opacity-50"
                 >

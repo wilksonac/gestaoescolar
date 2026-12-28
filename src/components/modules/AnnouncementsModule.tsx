@@ -59,8 +59,8 @@ export function AnnouncementsModule() {
   const [tipo, setTipo] = useState<AnnouncementType>("comunicado");
   const [titulo, setTitulo] = useState<string>("");
   const [conteudo, setConteudo] = useState<string>("");
-  const [targetClassroomId, setTargetClassroomId] = useState<string>("todas");
-  const [canal, setCanal] = useState<string>("Somente Portal");
+  const [targetClassroomId, setTargetClassroomId] = useState<string>("");
+  const [canal, setCanal] = useState<string>("Portal");
   const [urgente, setUrgente] = useState<boolean>(false);
   const [eventDate, setEventDate] = useState<string>("");
 
@@ -131,8 +131,8 @@ export function AnnouncementsModule() {
     setTipo(presetType);
     setTitulo("");
     setConteudo("");
-    setTargetClassroomId("todas");
-    setCanal("Somente Portal");
+    setTargetClassroomId("");
+    setCanal("Portal");
     setUrgente(presetType === "autorizacao");
     setEventDate("");
     setModalOpen(true);
@@ -141,6 +141,34 @@ export function AnnouncementsModule() {
   const handlePublish = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!titulo.trim() || !conteudo.trim()) return;
+    if (!targetClassroomId) {
+      showToast(
+        "Selecione o público-alvo",
+        "Escolha uma turma específica ou a opção Escola inteira antes de publicar."
+      );
+      return;
+    }
+
+    const selectedRoom =
+      targetClassroomId === "todas"
+        ? null
+        : classrooms.find((c) => c.id === targetClassroomId) ?? null;
+    const recipientCount =
+      targetClassroomId === "todas"
+        ? classrooms.reduce((acc, c) => acc + c.activeStudentsCount, 0)
+        : selectedRoom?.activeStudentsCount ?? 0;
+    const targetLabel =
+      targetClassroomId === "todas"
+        ? "Escola inteira"
+        : selectedRoom?.nome ?? "turma selecionada";
+
+    if (canal === "Portal + WhatsApp") {
+      const confirmed = window.confirm(
+        `Confirmar disparo via Portal + WhatsApp para ${recipientCount} família(s) (${targetLabel})?`
+      );
+      if (!confirmed) return;
+    }
+
     setSaving(true);
     try {
       const res = await fetch(`/api/schools/${activeSchool.id}/announcements`, {
@@ -604,17 +632,21 @@ export function AnnouncementsModule() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Público-alvo
+                    Público-alvo *
                   </label>
                   <select
+                    required
                     value={targetClassroomId}
                     onChange={(e) => setTargetClassroomId(e.target.value)}
                     className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-semibold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-600"
                   >
-                    <option value="todas">Todas as turmas (Escola inteira)</option>
+                    <option value="">Selecione o público...</option>
+                    <option value="todas">
+                      Todas as turmas — Escola inteira ({classrooms.reduce((acc, c) => acc + c.activeStudentsCount, 0)} alunos)
+                    </option>
                     {classrooms.map((c) => (
                       <option key={c.id} value={c.id}>
-                        Somente {c.nome} ({c.turno})
+                        Somente {c.nome} ({c.turno} • {c.activeStudentsCount} aluno{c.activeStudentsCount === 1 ? "" : "s"})
                       </option>
                     ))}
                   </select>
@@ -649,8 +681,8 @@ export function AnnouncementsModule() {
                   onChange={(e) => setCanal(e.target.value)}
                   className="rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-800 bg-white"
                 >
-                  <option value="Portal + WhatsApp">Portal + WhatsApp</option>
-                  <option value="Portal">Somente Portal</option>
+                  <option value="Portal">Somente Portal (seguro)</option>
+                  <option value="Portal + WhatsApp">Portal + WhatsApp (requer confirmação)</option>
                 </select>
               </div>
 
