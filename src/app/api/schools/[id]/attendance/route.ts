@@ -6,11 +6,17 @@ import {
   normalizeAttendanceStatus,
   StudentAttendanceStats,
 } from "@/lib/academic";
-import { requireSchoolAccess } from "@/lib/auth";
+import {
+  requireSchoolAccess,
+  resolveGuardianStudentIds,
+  resolveRequestedGuardianStudentId,
+} from "@/lib/auth";
 import {
   checkRateLimit,
   clampOptionalString,
+  getClientIp,
   MAX_BATCH_ENTRIES,
+  recordAuditLog,
 } from "@/lib/security";
 
 async function buildStudentStats(
@@ -62,8 +68,7 @@ export async function GET(
   try {
     const { id: schoolId } = await context.params;
     const access = await requireSchoolAccess(request, schoolId, {
-      roles: ["admin", "direcao", "professor"],
-      requiredFeature: "professores",
+      roles: ["admin", "direcao", "professor", "responsavel"],
     });
     if ("error" in access) return access.error;
 
@@ -73,6 +78,36 @@ export async function GET(
     const classroomId = searchParams.get("classroomId") ?? "";
     const date = searchParams.get("date") ?? "";
     const disciplina = (searchParams.get("disciplina") ?? "Geral").trim() || "Geral";
+    const requestedStudentId = searchParams.get("studentId")?.trim() || "";
+
+    // Guardian or student-specific attendance history by date
+    if (access.user.role === "responsavel" || (!classroomId && requestedStudentId)) {
+      const targetStudentId =
+        access.user.role === "responsavel"
+          ? await resolveRequestedGuardianStudentId(
+              schoolId,
+              access.user,
+              requestedStudentId
+            )
+          : requestedStudentId;
+
+      const rows = await prisma.attendanceRecord.findMany({
+        where: { schoolId, studentId: targetStudentId },
+        orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+        take: 120,
+      });
+
+      return NextResponse.json({
+        records: rows.map((r) => ({
+          id: r.id,
+          studentId: r.studentId,
+          date: r.date,
+          disciplina: r.disciplina,
+          status: normalizeAttendanceStatus(r.status),
+          observacao: r.observacao,
+        })),
+      });
+    }
 
     if (!classroomId) {
       // Return overall attendance summary across school for dashboard KPIs
@@ -244,6 +279,97 @@ export async function POST(
     console.error("POST /api/schools/[id]/attendance error:", error);
     return NextResponse.json(
       { error: "Erro ao salvar chamada." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PATCH(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id: schoolId } = await context.params;
+    const access = await requireSchoolAccess(request, schoolId, {
+      roles: ["admin", "direcao", "responsavel"],
+    });
+    if ("error" in access) return access.error;
+
+    const body = await request.json().catch(() => null);
+    const recordId =
+      typeof body?.recordId === "string" ? body.recordId.trim() : "";
+    const justificativa =
+      typeof body?.justificativa === "string"
+        ? body.justificativa.trim().slice(0, 400)
+        : "";
+    const anexoNome =
+      typeof body?.anexoNome === "string"
+        ? body.anexoNome.trim().slice(0, 120)
+        : "";
+
+    if (!recordId || !justificativa) {
+      return NextResponse.json(
+        { error: "Informe o registro da falta e o motivo da justificativa." },
+        { status: 400 }
+      );
+    }
+
+    const existing = await prisma.attendanceRecord.findFirst({
+      where: { id: recordId, schoolId },
+    });
+    if (!existing) {
+      return NextResponse.json(
+        { error: "Registro de frequência não encontrado." },
+        { status: 404 }
+      );
+    }
+
+    if (access.user.role === "responsavel") {
+      const allowedIds = await resolveGuardianStudentIds(schoolId, access.user);
+      if (!allowedIds.includes(existing.studentId)) {
+        return NextResponse.json(
+          { error: "Você só pode justificar faltas dos seus próprios filhos." },
+          { status: 403 }
+        );
+      }
+    }
+
+    const formattedNote = anexoNome
+      ? `Justificada por ${access.user.nome}: ${justificativa} (Anexo: ${anexoNome})`
+      : `Justificada por ${access.user.nome}: ${justificativa}`;
+
+    const updated = await prisma.attendanceRecord.update({
+      where: { id: existing.id },
+      data: {
+        status: "justificada",
+        observacao: formattedNote.slice(0, 500),
+      },
+    });
+
+    await recordAuditLog({
+      schoolId,
+      userId: access.user.id,
+      action: "attendance.justify",
+      resource: "attendance",
+      resourceId: updated.id,
+      details: { date: updated.date, studentId: updated.studentId },
+      ipAddress: getClientIp(request),
+    });
+
+    return NextResponse.json({
+      record: {
+        id: updated.id,
+        studentId: updated.studentId,
+        date: updated.date,
+        disciplina: updated.disciplina,
+        status: normalizeAttendanceStatus(updated.status),
+        observacao: updated.observacao,
+      },
+    });
+  } catch (error) {
+    console.error("PATCH /api/schools/[id]/attendance error:", error);
+    return NextResponse.json(
+      { error: "Erro ao enviar justificativa de falta." },
       { status: 500 }
     );
   }

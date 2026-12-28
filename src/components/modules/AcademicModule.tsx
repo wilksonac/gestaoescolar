@@ -27,6 +27,7 @@ import {
 } from "@/components/auth/GeneratedCredentialsModal";
 import { StudentReportCardModal } from "@/components/modules/StudentReportCardModal";
 import { StudentCsvImportModal } from "@/components/modules/StudentCsvImportModal";
+import { StudentDeclarationsModal } from "@/components/modules/StudentDeclarationsModal";
 import { formatCpfBR, formatPhoneBR, isValidPhoneBR } from "@/lib/masks";
 import {
   ClassroomRecord,
@@ -124,7 +125,7 @@ const STATUS_STYLES: Record<StudentStatus, { label: string; classes: string }> =
 };
 
 export function AcademicModule() {
-  const { activeSchool, showToast, refreshSchools } = useRole();
+  const { user, activeSchool, showToast, refreshSchools } = useRole();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>("turmas");
   const [classrooms, setClassrooms] = useState<ClassroomRecord[]>([]);
@@ -152,6 +153,7 @@ export function AcademicModule() {
   const [editingStudentId, setEditingStudentId] = useState<string | null>(null);
   const [studentForm, setStudentForm] = useState<StudentFormState>(EMPTY_STUDENT_FORM);
   const [reportCardStudentId, setReportCardStudentId] = useState<string | null>(null);
+  const [declarationStudent, setDeclarationStudent] = useState<StudentRecord | null>(null);
   const [csvImportOpen, setCsvImportOpen] = useState<boolean>(false);
 
   const loadAcademicData = useCallback(async () => {
@@ -1184,6 +1186,13 @@ export function AcademicModule() {
                                 <span>Boletim</span>
                               </button>
                               <button
+                                onClick={() => setDeclarationStudent(s)}
+                                title="Emitir Declaração de Matrícula ou Frequência (PDF)"
+                                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 cursor-pointer"
+                              >
+                                <span>Declaração</span>
+                              </button>
+                              <button
                                 onClick={() => openEditStudentModal(s)}
                                 title="Editar aluno"
                                 className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 hover:text-indigo-700 cursor-pointer"
@@ -1885,6 +1894,17 @@ export function AcademicModule() {
           anoLetivo={activeSchool.anoLetivo}
           studentId={reportCardStudentId}
           onClose={() => setReportCardStudentId(null)}
+        />
+      )}
+
+      {declarationStudent && (
+        <StudentDeclarationsModal
+          schoolName={activeSchool.nome}
+          schoolCity={activeSchool.cidade}
+          anoLetivo={activeSchool.anoLetivo}
+          student={declarationStudent}
+          issuerName={user?.nome ?? "Secretaria Escolar"}
+          onClose={() => setDeclarationStudent(null)}
         />
       )}
 

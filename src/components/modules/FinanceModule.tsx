@@ -346,6 +346,57 @@ export function FinanceModule() {
     }
   };
 
+  const overdueByClassroom = useMemo(() => {
+    const map = new Map<string, { count: number; total: number }>();
+    for (const inv of invoices) {
+      if (inv.status !== "atrasado") continue;
+      const room = inv.classroomName ?? "Sem turma";
+      const prev = map.get(room) ?? { count: 0, total: 0 };
+      prev.count += 1;
+      prev.total += inv.valorAtualizado ?? inv.valorFinal;
+      map.set(room, prev);
+    }
+    return Array.from(map.entries())
+      .map(([turma, stats]) => ({ turma, ...stats }))
+      .sort((a, b) => b.total - a.total);
+  }, [invoices]);
+
+  const handleExportFinanceCsv = () => {
+    if (filteredInvoices.length === 0) {
+      showToast("Nada para exportar", "Não há cobranças no filtro atual.");
+      return;
+    }
+    const header =
+      "aluno;matricula;turma;responsavelFinanceiro;competencia;descricao;vencimento;status;valorOriginal;valorAtualizado;formaPagamento;pagoEm";
+    const lines = filteredInvoices.map((inv) =>
+      [
+        inv.studentName,
+        inv.studentMatricula,
+        inv.classroomName ?? "",
+        inv.financialGuardianName,
+        inv.competencia,
+        inv.descricao,
+        inv.vencimento,
+        inv.status,
+        inv.valorFinal.toFixed(2),
+        (inv.valorAtualizado ?? inv.valorFinal).toFixed(2),
+        inv.formaPagamento ?? "",
+        inv.pagoEm ?? "",
+      ]
+        .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+        .join(";")
+    );
+    const blob = new Blob(["\uFEFF" + [header, ...lines].join("\r\n")], {
+      type: "text/csv;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `financeiro-${competencia}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-6">
       {/* Page Header */}
@@ -359,12 +410,18 @@ export function FinanceModule() {
             Mensalidades & Cobrança Pix
           </h1>
           <p className="text-sm text-slate-600 mt-1 max-w-2xl">
-            Gere mensalidades em lote, acompanhe a inadimplência por competência, dê baixa em 1 clique e envie o{" "}
-            <strong>Pix Copia e Cola</strong> para os responsáveis financeiros.
+            Gere mensalidades em lote/carnê, acompanhe a inadimplência por turma e competência com multa/juros automáticos, dê baixa segura e exporte relatórios.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={handleExportFinanceCsv}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2.5 text-sm font-bold text-slate-800 border border-slate-300 hover:bg-slate-50 shadow-2xs cursor-pointer"
+          >
+            <span>Exportar CSV</span>
+          </button>
           <button
             type="button"
             onClick={() => setBatchModalOpen(true)}
@@ -519,6 +576,41 @@ export function FinanceModule() {
           <strong>Conformidade Lei 9.870/99:</strong> Cobranças em atraso geram apenas lembretes amigáveis ao responsável financeiro — sem qualquer bloqueio pedagógico, de provas ou de boletim ao aluno.
         </span>
       </div>
+
+      {/* Inadimplência por Turma (P3-3) */}
+      {overdueByClassroom.length > 0 && (
+        <div className="rounded-2xl bg-rose-50/60 border border-rose-200 p-4 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-rose-900">
+              Inadimplência por Turma ({overdueByClassroom.length}{" "}
+              {overdueByClassroom.length === 1 ? "turma" : "turmas"} com atraso)
+            </p>
+            <span className="text-[11px] font-semibold text-rose-700">
+              Valores atualizados com multa (2%) e juros (1%/mês)
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {overdueByClassroom.map((row) => (
+              <div
+                key={row.turma}
+                className="rounded-xl bg-white border border-rose-200 px-3.5 py-2.5 flex items-center justify-between gap-2"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-extrabold text-slate-900 truncate">
+                    {row.turma}
+                  </p>
+                  <p className="text-[11px] text-rose-700 font-semibold">
+                    {row.count} {row.count === 1 ? "cobrança" : "cobranças"}
+                  </p>
+                </div>
+                <span className="text-xs font-extrabold text-rose-800 shrink-0">
+                  {formatBRL(row.total)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Filter Bar */}
       <div className="rounded-2xl bg-white border border-slate-300/80 p-4 shadow-2xs flex flex-col md:flex-row md:items-center gap-3">

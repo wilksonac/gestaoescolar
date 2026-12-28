@@ -83,6 +83,23 @@ export function GuardianPortalModule() {
   const [invoices, setInvoices] = useState<InvoiceRecord[]>([]);
   const [announcements, setAnnouncements] = useState<AnnouncementRecord[]>([]);
   const [occurrences, setOccurrences] = useState<StudentOccurrenceRecord[]>([]);
+  const [attendanceHistory, setAttendanceHistory] = useState<
+    Array<{
+      id: string;
+      date: string;
+      disciplina: string;
+      status: "presente" | "falta" | "justificada";
+      observacao: string | null;
+    }>
+  >([]);
+  const [justifyRecord, setJustifyRecord] = useState<{
+    id: string;
+    date: string;
+    disciplina: string;
+  } | null>(null);
+  const [justifyText, setJustifyText] = useState<string>("");
+  const [justifyFileName, setJustifyFileName] = useState<string>("");
+  const [submittingJustify, setSubmittingJustify] = useState<boolean>(false);
   const [loadingBase, setLoadingBase] = useState<boolean>(true);
   const [loadingDetails, setLoadingDetails] = useState<boolean>(false);
   const [payingInvoiceId, setPayingInvoiceId] = useState<string | null>(null);
@@ -171,6 +188,10 @@ export function GuardianPortalModule() {
           `/api/schools/${activeSchool.id}/occurrences?studentId=${encodeURIComponent(selectedStudentId)}&familyOnly=true`,
           { cache: "no-store" }
         ),
+        fetch(
+          `/api/schools/${activeSchool.id}/attendance?studentId=${encodeURIComponent(selectedStudentId)}`,
+          { cache: "no-store" }
+        ),
       ];
       if (hasFinanceModule) {
         requests.push(
@@ -181,7 +202,7 @@ export function GuardianPortalModule() {
         );
       }
 
-      const [perfRes, annRes, occRes, invRes] = await Promise.all(requests);
+      const [perfRes, annRes, occRes, attRes, invRes] = await Promise.all(requests);
       if (perfRes?.ok) {
         const pData = await perfRes.json();
         setPerformance(pData.students?.[0] ?? null);
@@ -193,6 +214,12 @@ export function GuardianPortalModule() {
       if (occRes?.ok) {
         const oData = await occRes.json();
         setOccurrences(oData.occurrences ?? []);
+      }
+      if (attRes?.ok) {
+        const atData = await attRes.json();
+        setAttendanceHistory(atData.records ?? []);
+      } else {
+        setAttendanceHistory([]);
       }
       if (invRes?.ok) {
         const iData = await invRes.json();
@@ -414,6 +441,38 @@ export function GuardianPortalModule() {
       await loadStudentDetails();
     } finally {
       setRespondingId(null);
+    }
+  };
+
+  const handleSubmitJustify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!justifyRecord || !justifyText.trim()) return;
+    setSubmittingJustify(true);
+    try {
+      const res = await fetch(`/api/schools/${activeSchool.id}/attendance`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          recordId: justifyRecord.id,
+          justificativa: justifyText.trim(),
+          anexoNome: justifyFileName || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast("Erro ao justificar", data.error ?? "Tente novamente.");
+        return;
+      }
+      showToast(
+        "Falta justificada",
+        `Justificativa de ${formatDateBR(justifyRecord.date)} registrada com sucesso.`
+      );
+      setJustifyRecord(null);
+      setJustifyText("");
+      setJustifyFileName("");
+      await loadStudentDetails();
+    } finally {
+      setSubmittingJustify(false);
     }
   };
 
@@ -1227,6 +1286,148 @@ export function GuardianPortalModule() {
                   })}
                 </tbody>
               </table>
+              </div>
+            </div>
+          )}
+          {/* Attendance History by Date + Justify Absence (P3-1) */}
+          <div className="rounded-2xl bg-white border border-slate-300/80 shadow-2xs overflow-hidden print:hidden">
+            <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                Frequência por Data ({attendanceHistory.length})
+              </h2>
+              <span className="text-[11px] text-slate-500">
+                Faltas podem ser justificadas diretamente por aqui
+              </span>
+            </div>
+            {attendanceHistory.length === 0 ? (
+              <div className="p-6 text-center text-xs text-slate-500">
+                Nenhuma chamada registrada ainda para este aluno.
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-200 max-h-72 overflow-y-auto">
+                {attendanceHistory.map((rec) => (
+                  <div
+                    key={rec.id}
+                    className="px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-slate-900">
+                        {formatDateBR(rec.date)} •{" "}
+                        {rec.disciplina === "Geral" ? "Chamada Geral" : rec.disciplina}
+                      </p>
+                      {rec.observacao && (
+                        <p className="text-[11px] text-slate-600 mt-0.5 break-words">
+                          {rec.observacao}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold border ${
+                          rec.status === "presente"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : rec.status === "justificada"
+                            ? "bg-amber-50 text-amber-800 border-amber-200"
+                            : "bg-rose-50 text-rose-700 border-rose-200"
+                        }`}
+                      >
+                        {rec.status === "presente"
+                          ? "Presente"
+                          : rec.status === "justificada"
+                          ? "Justificada"
+                          : "Falta"}
+                      </span>
+                      {rec.status === "falta" && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setJustifyRecord({
+                              id: rec.id,
+                              date: rec.date,
+                              disciplina: rec.disciplina,
+                            });
+                            setJustifyText("");
+                            setJustifyFileName("");
+                          }}
+                          className="rounded-lg bg-indigo-600 hover:bg-indigo-700 px-2.5 py-1 text-[11px] font-bold text-white cursor-pointer"
+                        >
+                          Justificar Falta
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {justifyRecord && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs">
+              <div className="w-full max-w-md rounded-2xl bg-white border border-slate-300 shadow-2xl overflow-hidden">
+                <div className="flex items-center justify-between px-5 py-4 bg-slate-50 border-b border-slate-200">
+                  <div>
+                    <h3 className="text-sm font-extrabold text-slate-950">
+                      Justificar Falta
+                    </h3>
+                    <p className="text-[11px] text-slate-600">
+                      {formatDateBR(justifyRecord.date)} •{" "}
+                      {justifyRecord.disciplina === "Geral"
+                        ? "Chamada Geral"
+                        : justifyRecord.disciplina}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setJustifyRecord(null)}
+                    className="rounded-lg p-1 text-slate-500 hover:bg-slate-200 cursor-pointer"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                <form onSubmit={handleSubmitJustify} className="p-5 space-y-3.5">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Motivo da ausência *
+                    </label>
+                    <textarea
+                      required
+                      rows={3}
+                      value={justifyText}
+                      onChange={(e) => setJustifyText(e.target.value)}
+                      placeholder="Ex: Consulta médica / atestado pediátrico..."
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Anexar atestado / documento (opcional)
+                    </label>
+                    <input
+                      type="file"
+                      accept=".pdf,image/*"
+                      onChange={(e) =>
+                        setJustifyFileName(e.target.files?.[0]?.name ?? "")
+                      }
+                      className="w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-indigo-700 hover:file:bg-indigo-100"
+                    />
+                  </div>
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
+                    <button
+                      type="button"
+                      onClick={() => setJustifyRecord(null)}
+                      className="rounded-xl bg-slate-100 hover:bg-slate-200 px-4 py-2 text-xs font-bold text-slate-700 cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={submittingJustify}
+                      className="rounded-xl bg-indigo-600 hover:bg-indigo-700 px-4 py-2 text-xs font-bold text-white cursor-pointer disabled:opacity-50"
+                    >
+                      {submittingJustify ? "Enviando..." : "Enviar Justificativa"}
+                    </button>
+                  </div>
+                </form>
               </div>
             </div>
           )}

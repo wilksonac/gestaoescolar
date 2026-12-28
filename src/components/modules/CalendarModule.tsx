@@ -334,7 +334,9 @@ export function CalendarModule() {
             Calendário Escolar
           </h1>
           <p className="text-sm text-slate-600 mt-1 max-w-2xl">
-            Navegue pelos meses e clique em qualquer dia para visualizar compromissos ou adicionar eventos sincronizados com toda a escola.
+            {role === "direcao"
+              ? "Navegue pelos meses e clique em qualquer dia para visualizar compromissos ou adicionar eventos sincronizados com toda a escola."
+              : "Acompanhe as provas, reuniões, eventos e feriados publicados pela escola."}
           </p>
         </div>
 

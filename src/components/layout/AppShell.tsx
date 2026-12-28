@@ -411,9 +411,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 })}
               </div>
             ) : (
-              <div className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 border border-slate-300/80 px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold text-slate-800 min-w-0 max-w-[155px] sm:max-w-none">
+              <div className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 border border-slate-300/80 px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold text-slate-800 min-w-0 max-w-[165px] sm:max-w-none">
                 <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                <span className="truncate">{currentRoleMeta.label}</span>
+                <span className="truncate">
+                  {user?.role === "direcao" && !user.isSchoolAdmin
+                    ? user.cargo || "Secretaria"
+                    : user?.role === "direcao" && user.isSchoolAdmin
+                    ? "Direção Geral"
+                    : currentRoleMeta.label}
+                </span>
               </div>
             )}
 

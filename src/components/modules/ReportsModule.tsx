@@ -108,6 +108,35 @@ export function ReportsModule() {
     });
   }, [students, classroomFilter, statusFilter, searchQuery]);
 
+  const handleExportPerformanceCsv = () => {
+    if (filteredStudents.length === 0) return;
+    const header =
+      "aluno;matricula;turma;mediaBimestre;frequenciaPct;aulasRegistradas;faltas;situacao";
+    const lines = filteredStudents.map((s) =>
+      [
+        s.nome,
+        s.matricula,
+        s.classroomName ?? "Sem turma",
+        s.bimestreAverage !== null ? s.bimestreAverage.toFixed(1) : "",
+        s.totalClasses > 0 ? s.frequencyPct.toFixed(1) : "Sem chamadas",
+        s.totalClasses,
+        s.absentCount,
+        s.pedagogicalStatus,
+      ]
+        .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+        .join(";")
+    );
+    const blob = new Blob(["\uFEFF" + [header, ...lines].join("\r\n")], {
+      type: "text/csv;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `relatorio-desempenho-${bimestre.replace(/\s+/g, "-")}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -125,22 +154,39 @@ export function ReportsModule() {
           </p>
         </div>
 
-        {/* Bimestre Switcher */}
-        <div className="flex flex-wrap gap-1.5 bg-white p-1.5 rounded-2xl border border-slate-300/80 shadow-2xs self-start">
-          {BIMESTRES.map((b) => (
+        {/* Bimestre Switcher + Export Actions */}
+        <div className="flex flex-col items-start lg:items-end gap-2 self-start">
+          <div className="flex flex-wrap gap-1.5 bg-white p-1.5 rounded-2xl border border-slate-300/80 shadow-2xs">
+            {BIMESTRES.map((b) => (
+              <button
+                key={b}
+                type="button"
+                onClick={() => setBimestre(b)}
+                className={`rounded-xl px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
+                  bimestre === b
+                    ? "bg-indigo-600 text-white shadow-xs"
+                    : "text-slate-700 hover:bg-slate-100"
+                }`}
+              >
+                {b}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-2">
             <button
-              key={b}
               type="button"
-              onClick={() => setBimestre(b)}
-              className={`rounded-xl px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
-                bimestre === b
-                  ? "bg-indigo-600 text-white shadow-xs"
-                  : "text-slate-700 hover:bg-slate-100"
-              }`}
+              onClick={handleExportPerformanceCsv}
+              className="rounded-xl bg-white hover:bg-slate-50 border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-800 shadow-2xs cursor-pointer"
             >
-              {b}
+              Exportar Desempenho (CSV)
             </button>
-          ))}
+            <a
+              href={`/api/schools/${activeSchool.id}/export`}
+              className="rounded-xl bg-slate-900 hover:bg-slate-800 px-3 py-1.5 text-xs font-bold text-white shadow-2xs"
+            >
+              Backup da Escola (JSON • LGPD)
+            </a>
+          </div>
         </div>
       </div>
 
