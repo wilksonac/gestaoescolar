@@ -684,8 +684,8 @@ export function UsersModule() {
                       },
                       {
                         id: "responsavel",
-                        title: "Responsável / Família",
-                        desc: "Portal restrito ao próprio aluno",
+                        title: "2º Responsável (Adicional)",
+                        desc: "O 1º já é criado na matrícula do aluno",
                         icon: Users,
                       },
                     ] as const
@@ -723,24 +723,32 @@ export function UsersModule() {
                   })}
                 </div>
                 {!editingUser && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-50/70 border border-emerald-200 px-3.5 py-2.5 text-[11px] text-emerald-950">
-                    <span className="flex items-center gap-1.5 font-medium">
-                      <UserCheck className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
-                      <span>
-                        <strong>Professores</strong> devem ser cadastrados na aba{" "}
-                        <strong>Professores</strong> (o acesso é gerado automaticamente).
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-50/70 border border-emerald-200 px-3.5 py-2.5 text-[11px] text-emerald-950">
+                      <span className="flex items-center gap-1.5 font-medium">
+                        <UserCheck className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
+                        <span>
+                          <strong>Professores</strong> são cadastrados na aba{" "}
+                          <strong>Professores</strong> (login gerado automaticamente).
+                        </span>
                       </span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setModalOpen(false);
-                        setActiveModule("professores");
-                      }}
-                      className="rounded-lg bg-emerald-600 hover:bg-emerald-700 px-2.5 py-1 text-[11px] font-bold text-white shrink-0 cursor-pointer"
-                    >
-                      Ir para Professores →
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setModalOpen(false);
+                          setActiveModule("professores");
+                        }}
+                        className="rounded-lg bg-emerald-600 hover:bg-emerald-700 px-2.5 py-1 text-[11px] font-bold text-white shrink-0 cursor-pointer"
+                      >
+                        Ir para Professores →
+                      </button>
+                    </div>
+                    <p className="text-[11px] text-slate-600 px-1">
+                      <strong>Dica:</strong> O 1º responsável do aluno já é criado
+                      automaticamente na matrícula e aparece nesta lista. Use{" "}
+                      <em>2º Responsável (Adicional)</em> acima apenas se pai e mãe
+                      precisarem de logins separados para o mesmo aluno.
+                    </p>
                   </div>
                 )}
               </div>
