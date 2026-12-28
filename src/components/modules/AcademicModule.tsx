@@ -247,44 +247,6 @@ export function AcademicModule() {
     });
   }, [students, statusFilter, classroomFilter, searchQuery]);
 
-  const resetDemoScenario = async () => {
-    if (
-      (classrooms.length > 0 || students.length > 0) &&
-      !window.confirm(
-        `Restaurar o cenário fictício de teste em "${activeSchool.nome}"? Isso substituirá as turmas e alunos atuais por 6 turmas, professores fictícios e 14 alunos de exemplo.`
-      )
-    ) {
-      return;
-    }
-    setSaving(true);
-    try {
-      const res = await fetch(`/api/schools/${activeSchool.id}/seed-demo`, {
-        method: "POST",
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        showToast(
-          "Erro ao montar cenário",
-          data.error ?? "Não foi possível gerar os dados fictícios."
-        );
-        return;
-      }
-      const data = await res.json();
-      setClassrooms(data.classrooms ?? []);
-      setStudents(data.students ?? []);
-      if (Array.isArray(data.teachers)) {
-        setTeachers(data.teachers);
-      }
-      await refreshSchools();
-      showToast(
-        "Cenário de teste pronto",
-        "6 turmas, professores fictícios e 14 alunos foram carregados para teste."
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
-
   // Classroom Modal Handlers
   const openNewClassroomModal = () => {
     setEditingClassroomId(null);
@@ -607,15 +569,6 @@ export function AcademicModule() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            onClick={resetDemoScenario}
-            disabled={saving}
-            title="Popula ou restaura 6 turmas, professores e 14 alunos fictícios para teste"
-            className="inline-flex items-center gap-2 rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm font-bold text-amber-800 border border-amber-200 hover:bg-amber-100 shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
-          >
-            <Sparkles className="h-4 w-4 text-amber-600" />
-            <span>Cenário de Teste</span>
-          </button>
           <button
             onClick={openNewClassroomModal}
             className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-slate-800 border border-slate-300 hover:bg-slate-50 shadow-2xs transition-colors cursor-pointer"

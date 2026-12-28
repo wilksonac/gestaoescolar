@@ -11,7 +11,6 @@ import {
   Phone,
   Plus,
   Search,
-  Sparkles,
   Trash2,
   UserCheck,
   UserPlus,
@@ -96,7 +95,7 @@ function getInitials(name: string): string {
 }
 
 export function TeachersModule() {
-  const { activeSchool, showToast, refreshSchools, setActiveModule } = useRole();
+  const { activeSchool, showToast, setActiveModule } = useRole();
 
   const [teachers, setTeachers] = useState<TeacherRecord[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -291,7 +290,7 @@ export function TeachersModule() {
   const deleteTeacher = async (t: TeacherRecord) => {
     if (
       !window.confirm(
-        `Excluir "${t.nome}" do corpo docente? Você poderá recadastrar ou restaurar o cenário de teste quando quiser.`
+        `Excluir "${t.nome}" do corpo docente? Você poderá recadastrar quando quiser.`
       )
     ) {
       return;
@@ -310,40 +309,6 @@ export function TeachersModule() {
       }
       showToast("Professor removido", `${t.nome} foi excluído.`);
       await loadTeachers();
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const resetDemoScenario = async () => {
-    if (
-      teachers.length > 0 &&
-      !window.confirm(
-        `Restaurar o cenário fictício de teste em "${activeSchool.nome}"? Isso recriará os 15 professores fictícios, 6 turmas e 14 alunos.`
-      )
-    ) {
-      return;
-    }
-    setSaving(true);
-    try {
-      const res = await fetch(`/api/schools/${activeSchool.id}/seed-demo`, {
-        method: "POST",
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        showToast(
-          "Erro ao montar cenário",
-          data.error ?? "Não foi possível gerar os dados fictícios."
-        );
-        return;
-      }
-      const data = await res.json();
-      setTeachers(data.teachers ?? []);
-      await refreshSchools();
-      showToast(
-        "Cenário de teste pronto",
-        "15 professores fictícios, 6 turmas e 14 alunos foram restaurados."
-      );
     } finally {
       setSaving(false);
     }
@@ -368,15 +333,6 @@ export function TeachersModule() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            onClick={resetDemoScenario}
-            disabled={saving}
-            title="Restaura os 15 professores, 6 turmas e 14 alunos fictícios para teste"
-            className="inline-flex items-center gap-2 rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm font-bold text-amber-800 border border-amber-200 hover:bg-amber-100 shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
-          >
-            <Sparkles className="h-4 w-4 text-amber-600" />
-            <span>Cenário de Teste</span>
-          </button>
           <button
             onClick={() => setActiveModule("alunos")}
             className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-slate-800 border border-slate-300 hover:bg-slate-50 shadow-2xs transition-colors cursor-pointer"
