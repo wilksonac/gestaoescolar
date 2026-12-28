@@ -73,7 +73,7 @@ export const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     },
     {
       id: "whatsapp",
-      label: "Régua WhatsApp",
+      label: "Avisos WhatsApp",
       icon: "MessageCircle",
       badge: "Ativa",
       status: "pronto",
@@ -318,7 +318,7 @@ export const PENDING_ACTIONS: PendingAction[] = [
     titulo: "18 mensalidades vencem em 3 dias",
     detalhe: "Régua preventiva pronta para enviar Pix via WhatsApp (Utilidade).",
     categoria: "financeiro",
-    ctaLabel: "Revisar régua",
+    ctaLabel: "Revisar avisos",
     targetModule: "whatsapp",
   },
   {

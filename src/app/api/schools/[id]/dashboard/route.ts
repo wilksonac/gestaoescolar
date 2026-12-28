@@ -281,8 +281,8 @@ export async function GET(
         id: "act-fin",
         titulo: `${overdueCount} em atraso e ${pendingInvoicesCount} a vencer`,
         detalhe:
-          "Régua WhatsApp pronta para enviar 2ª via Pix aos responsáveis financeiros.",
-        ctaLabel: "Abrir Régua WhatsApp",
+          "Avisos WhatsApp prontos para enviar 2ª via Pix aos responsáveis financeiros.",
+        ctaLabel: "Abrir Avisos WhatsApp",
         targetModule: "whatsapp",
       });
     }

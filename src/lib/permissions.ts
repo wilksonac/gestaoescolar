@@ -37,7 +37,7 @@ export const STAFF_PERMISSION_CATALOG: StaffPermissionMeta[] = [
   },
   {
     key: "whatsapp",
-    label: "Régua WhatsApp",
+    label: "Avisos WhatsApp",
     description: "Disparo de lembretes automáticos e edição de templates",
   },
   {

@@ -206,7 +206,7 @@ export function WhatsappModule() {
             <span>API Oficial Meta • {activeSchool.nome}</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-950 mt-2 tracking-tight">
-            Régua WhatsApp & Disparos Pix
+            Avisos WhatsApp & Disparos Pix
           </h1>
           <p className="text-sm text-slate-600 mt-1 max-w-2xl">
             Automatize lembretes preventivos (D-3, D0) e pós-vencimento (D+3) ligados diretamente às mensalidades reais com{" "}
@@ -325,7 +325,7 @@ export function WhatsappModule() {
           }`}
         >
           <SlidersHorizontal className="h-3.5 w-3.5" />
-          <span>Regras da Régua ({rules.filter((r) => r.ativo).length} ativas)</span>
+          <span>Regras de Envio ({rules.filter((r) => r.ativo).length} ativas)</span>
         </button>
 
         <button

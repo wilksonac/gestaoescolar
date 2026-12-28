@@ -181,7 +181,7 @@ export function DirectionDashboard() {
         body: JSON.stringify({ action: "send_one", invoiceId }),
       });
       if (!res.ok) {
-        showToast("Erro ao enviar Pix", "Tente novamente pela Régua WhatsApp.");
+        showToast("Erro ao enviar Pix", "Tente novamente em Avisos WhatsApp.");
         return;
       }
       showToast(
@@ -208,7 +208,7 @@ export function DirectionDashboard() {
         return;
       }
       showToast(
-        `Régua WhatsApp disparada (${json.sentCount ?? 0} cobranças)`,
+        `Avisos WhatsApp disparados (${json.sentCount ?? 0} cobranças)`,
         "Mensagens com Pix Copia e Cola gravadas no histórico da escola."
       );
       await loadDashboard();
@@ -320,7 +320,7 @@ export function DirectionDashboard() {
               <span>
                 {sendingBatch
                   ? "Disparando..."
-                  : `Disparar Régua Pix (${data.whatsapp.queueCount})`}
+                  : `Enviar Avisos Pix (${data.whatsapp.queueCount})`}
               </span>
             </button>
           )}
@@ -563,7 +563,7 @@ export function DirectionDashboard() {
                     </div>
                     <div>
                       <h2 className="text-base font-bold text-slate-950">
-                        Régua WhatsApp Oficial
+                        Avisos WhatsApp Oficial
                       </h2>
                       <p className="text-xs font-medium text-slate-600">
                         API Meta • Categoria Utilidade
@@ -638,7 +638,7 @@ export function DirectionDashboard() {
                 onClick={() => setActiveModule("whatsapp")}
                 className="mt-5 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-slate-800 transition-colors cursor-pointer"
               >
-                <span>Configurar régua e templates</span>
+                <span>Configurar avisos e templates</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>

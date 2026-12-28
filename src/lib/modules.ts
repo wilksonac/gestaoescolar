@@ -105,7 +105,7 @@ export const FEATURE_CATALOG: FeatureDefinition[] = [
   },
   {
     key: "whatsapp",
-    label: "Régua WhatsApp Oficial (Meta)",
+    label: "Avisos WhatsApp Oficial (Meta)",
     description: "Lembretes automáticos de vencimento, 2ª via Pix e avisos urgentes.",
     category: "Comunicação",
   },
