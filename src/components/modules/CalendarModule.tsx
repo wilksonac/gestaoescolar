@@ -7,51 +7,138 @@ import {
   ChevronRight,
   Clock,
   Plus,
+  Settings2,
+  Tag,
   Trash2,
   Users,
   X,
 } from "lucide-react";
 import { useRole } from "@/context/RoleContext";
 import {
+  CalendarCategoryColor,
+  CalendarCategoryItem,
   CalendarEventCategory,
   CalendarEventRecord,
+  ClassroomRecord,
+  DEFAULT_CALENDAR_CATEGORIES,
 } from "@/lib/academic";
 
-const CATEGORY_META: Record<
-  CalendarEventCategory,
-  { label: string; badge: string; dot: string; pill: string }
+const COLOR_STYLES: Record<
+  CalendarCategoryColor,
+  { name: string; badge: string; dot: string; pill: string }
 > = {
-  pedagogico: {
-    label: "Pedagógico",
+  indigo: {
+    name: "Índigo",
     badge: "bg-indigo-50 text-indigo-700 border-indigo-200",
     dot: "bg-indigo-600",
     pill: "bg-indigo-100 text-indigo-800 border-indigo-200",
   },
-  reuniao: {
-    label: "Reunião",
+  amber: {
+    name: "Âmbar",
     badge: "bg-amber-50 text-amber-800 border-amber-200",
     dot: "bg-amber-500",
     pill: "bg-amber-100 text-amber-900 border-amber-200",
   },
-  evento: {
-    label: "Evento",
+  emerald: {
+    name: "Esmeralda",
     badge: "bg-emerald-50 text-emerald-700 border-emerald-200",
     dot: "bg-emerald-600",
     pill: "bg-emerald-100 text-emerald-800 border-emerald-200",
   },
-  financeiro: {
-    label: "Financeiro",
+  teal: {
+    name: "Azul-petróleo",
     badge: "bg-teal-50 text-teal-700 border-teal-200",
     dot: "bg-teal-600",
     pill: "bg-teal-100 text-teal-800 border-teal-200",
   },
-  feriado: {
-    label: "Feriado",
+  rose: {
+    name: "Rosa / Vermelho",
     badge: "bg-rose-50 text-rose-700 border-rose-200",
     dot: "bg-rose-600",
     pill: "bg-rose-100 text-rose-800 border-rose-200",
   },
+  purple: {
+    name: "Roxo",
+    badge: "bg-purple-50 text-purple-700 border-purple-200",
+    dot: "bg-purple-600",
+    pill: "bg-purple-100 text-purple-800 border-purple-200",
+  },
+  sky: {
+    name: "Azul-celeste",
+    badge: "bg-sky-50 text-sky-700 border-sky-200",
+    dot: "bg-sky-600",
+    pill: "bg-sky-100 text-sky-800 border-sky-200",
+  },
+  orange: {
+    name: "Laranja",
+    badge: "bg-orange-50 text-orange-700 border-orange-200",
+    dot: "bg-orange-500",
+    pill: "bg-orange-100 text-orange-800 border-orange-200",
+  },
 };
+
+type PublicoGroupKey =
+  | "todas"
+  | "infantil"
+  | "fund1"
+  | "fund2"
+  | "medio"
+  | "professores"
+  | "financeiro";
+
+const PUBLICO_GROUPS: {
+  key: PublicoGroupKey;
+  label: string;
+  etapaFilter?: string;
+  supportsClassrooms: boolean;
+}[] = [
+  { key: "todas", label: "Todas as turmas", supportsClassrooms: true },
+  {
+    key: "infantil",
+    label: "Educação Infantil",
+    etapaFilter: "infantil",
+    supportsClassrooms: true,
+  },
+  {
+    key: "fund1",
+    label: "Ensino Fundamental I",
+    etapaFilter: "fund1",
+    supportsClassrooms: true,
+  },
+  {
+    key: "fund2",
+    label: "Ensino Fundamental II",
+    etapaFilter: "fund2",
+    supportsClassrooms: true,
+  },
+  {
+    key: "medio",
+    label: "Ensino Médio",
+    etapaFilter: "medio",
+    supportsClassrooms: true,
+  },
+  {
+    key: "professores",
+    label: "Somente Professores",
+    supportsClassrooms: false,
+  },
+  {
+    key: "financeiro",
+    label: "Responsáveis Financeiros",
+    supportsClassrooms: false,
+  },
+];
+
+function slugifyCategoryKey(label: string): string {
+  return label
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40);
+}
 
 const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
@@ -148,6 +235,10 @@ export function CalendarModule() {
   const { role, activeSchool, showToast } = useRole();
 
   const [events, setEvents] = useState<CalendarEventRecord[]>([]);
+  const [categories, setCategories] = useState<CalendarCategoryItem[]>(
+    DEFAULT_CALENDAR_CATEGORIES
+  );
+  const [classrooms, setClassrooms] = useState<ClassroomRecord[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [saving, setSaving] = useState<boolean>(false);
   const [categoryFilter, setCategoryFilter] = useState<
@@ -166,27 +257,186 @@ export function CalendarModule() {
   const [data, setData] = useState<string>(todayIso);
   const [horario, setHorario] = useState<string>("08h00 às 12h00");
   const [tipo, setTipo] = useState<CalendarEventCategory>("pedagogico");
-  const [publico, setPublico] = useState<string>("Todas as turmas");
+  const [publicoGroup, setPublicoGroup] = useState<PublicoGroupKey>("todas");
+  const [selectedClassroomIds, setSelectedClassroomIds] = useState<string[]>([]);
   const [detalhe, setDetalhe] = useState<string>("");
 
-  const canCreate = role === "direcao" || role === "professor";
+  // Manage Categories Modal
+  const [categoriesModalOpen, setCategoriesModalOpen] = useState<boolean>(false);
+  const [newCatLabel, setNewCatLabel] = useState<string>("");
+  const [newCatColor, setNewCatColor] = useState<CalendarCategoryColor>("indigo");
+  const [savingCategories, setSavingCategories] = useState<boolean>(false);
+
+  const canCreate = role === "direcao";
   const canDelete = role === "direcao";
+  const canManageCategories = role === "direcao";
+
+  const categoryMetaMap = useMemo(() => {
+    const map = new Map<
+      string,
+      { label: string; badge: string; dot: string; pill: string }
+    >();
+    for (const c of categories) {
+      const style = COLOR_STYLES[c.color] ?? COLOR_STYLES.indigo;
+      map.set(c.key, {
+        label: c.label,
+        badge: style.badge,
+        dot: style.dot,
+        pill: style.pill,
+      });
+    }
+    return map;
+  }, [categories]);
+
+  const getCategoryMeta = useCallback(
+    (key: string) => {
+      const found = categoryMetaMap.get(key);
+      if (found) return found;
+      if (key === "feriado") {
+        return { label: "Feriado", ...COLOR_STYLES.rose };
+      }
+      return {
+        label: key.charAt(0).toUpperCase() + key.slice(1),
+        ...COLOR_STYLES.emerald,
+      };
+    },
+    [categoryMetaMap]
+  );
 
   const loadEvents = useCallback(async () => {
     if (!activeSchool.id || activeSchool.id === "fallback") return;
     setLoading(true);
     try {
-      const res = await fetch(`/api/schools/${activeSchool.id}/calendar`, {
-        cache: "no-store",
-      });
-      if (res.ok) {
-        const json = await res.json();
+      const requests: Promise<Response>[] = [
+        fetch(`/api/schools/${activeSchool.id}/calendar`, {
+          cache: "no-store",
+        }),
+      ];
+      if (canCreate) {
+        requests.push(
+          fetch(`/api/schools/${activeSchool.id}/classrooms`, {
+            cache: "no-store",
+          })
+        );
+      }
+      const [calRes, classRes] = await Promise.all(requests);
+      if (calRes?.ok) {
+        const json = await calRes.json();
         setEvents(json.events ?? []);
+        if (Array.isArray(json.categories) && json.categories.length > 0) {
+          setCategories(json.categories);
+          setTipo((prev) =>
+            json.categories.some((c: CalendarCategoryItem) => c.key === prev)
+              ? prev
+              : json.categories[0].key
+          );
+        }
+      }
+      if (classRes?.ok) {
+        const cJson = await classRes.json();
+        setClassrooms(Array.isArray(cJson.classrooms) ? cJson.classrooms : []);
       }
     } finally {
       setLoading(false);
     }
-  }, [activeSchool.id]);
+  }, [activeSchool.id, canCreate]);
+
+  const activePublicoGroupMeta = useMemo(
+    () =>
+      PUBLICO_GROUPS.find((g) => g.key === publicoGroup) ?? PUBLICO_GROUPS[0],
+    [publicoGroup]
+  );
+
+  const filteredClassroomsForGroup = useMemo(() => {
+    if (!activePublicoGroupMeta.supportsClassrooms) return [];
+    if (!activePublicoGroupMeta.etapaFilter) return classrooms;
+    return classrooms.filter(
+      (c) => c.etapa === activePublicoGroupMeta.etapaFilter
+    );
+  }, [classrooms, activePublicoGroupMeta]);
+
+  const toggleClassroomSelection = (classroomId: string) => {
+    setSelectedClassroomIds((prev) =>
+      prev.includes(classroomId)
+        ? prev.filter((id) => id !== classroomId)
+        : [...prev, classroomId]
+    );
+  };
+
+  const persistCategories = async (nextCategories: CalendarCategoryItem[]) => {
+    setSavingCategories(true);
+    try {
+      const res = await fetch(`/api/schools/${activeSchool.id}/calendar`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ categories: nextCategories }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        showToast(
+          "Erro ao salvar categorias",
+          err.error ?? "Não foi possível atualizar as categorias."
+        );
+        return false;
+      }
+      const json = await res.json();
+      const updated: CalendarCategoryItem[] =
+        json.categories ?? nextCategories;
+      setCategories(updated);
+      if (
+        categoryFilter !== "todos" &&
+        !updated.some((c) => c.key === categoryFilter)
+      ) {
+        setCategoryFilter("todos");
+      }
+      if (!updated.some((c) => c.key === tipo) && updated[0]) {
+        setTipo(updated[0].key);
+      }
+      return true;
+    } finally {
+      setSavingCategories(false);
+    }
+  };
+
+  const handleAddCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const label = newCatLabel.trim();
+    if (!label) return;
+    const key = slugifyCategoryKey(label);
+    if (!key) {
+      showToast("Nome inválido", "Informe um nome válido para a categoria.");
+      return;
+    }
+    if (categories.some((c) => c.key === key)) {
+      showToast("Categoria já existe", `Já existe uma categoria "${label}".`);
+      return;
+    }
+    const ok = await persistCategories([
+      ...categories,
+      { key, label, color: newCatColor },
+    ]);
+    if (ok) {
+      setNewCatLabel("");
+      setTipo(key);
+      showToast("Categoria criada", `"${label}" adicionada ao calendário.`);
+    }
+  };
+
+  const handleDeleteCategory = async (cat: CalendarCategoryItem) => {
+    if (categories.length <= 1) {
+      showToast(
+        "Ação bloqueada",
+        "Mantenha pelo menos uma categoria cadastrada."
+      );
+      return;
+    }
+    if (!window.confirm(`Excluir a categoria "${cat.label}"?`)) return;
+    const next = categories.filter((c) => c.key !== cat.key);
+    const ok = await persistCategories(next);
+    if (ok) {
+      showToast("Categoria excluída", `"${cat.label}" foi removida.`);
+    }
+  };
 
   useEffect(() => {
     loadEvents();
@@ -334,6 +584,11 @@ export function CalendarModule() {
     setData(presetDate ?? selectedDate ?? todayIso);
     setTitulo("");
     setDetalhe("");
+    setPublicoGroup("todas");
+    setSelectedClassroomIds([]);
+    if (!categories.some((c) => c.key === tipo) && categories[0]) {
+      setTipo(categories[0].key);
+    }
     setModalOpen(true);
   };
 
@@ -342,6 +597,14 @@ export function CalendarModule() {
     if (!titulo.trim() || !data) return;
     setSaving(true);
     try {
+      const chosenNames = filteredClassroomsForGroup
+        .filter((c) => selectedClassroomIds.includes(c.id))
+        .map((c) => c.nome);
+      const resolvedPublico =
+        chosenNames.length > 0
+          ? chosenNames.join(", ")
+          : activePublicoGroupMeta.label;
+
       const res = await fetch(`/api/schools/${activeSchool.id}/calendar`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -350,10 +613,9 @@ export function CalendarModule() {
           data,
           horario: horario.trim() || null,
           tipo,
-          publico: publico.trim() || "Todas as turmas",
+          publico: resolvedPublico,
           detalhe: detalhe.trim() || null,
-          createdBy:
-            role === "professor" ? "Corpo Docente" : "Direção Pedagógica",
+          createdBy: "Direção Pedagógica",
         }),
       });
       if (!res.ok) {
@@ -426,30 +688,47 @@ export function CalendarModule() {
       </div>
 
       {/* Category Filter Pills */}
-      <div className="flex flex-wrap gap-2">
-        {(
-          [
-            { id: "todos", label: "Todos" },
-            { id: "pedagogico", label: "Pedagógico" },
-            { id: "reuniao", label: "Reuniões" },
-            { id: "evento", label: "Eventos & Passeios" },
-            { id: "financeiro", label: "Financeiro" },
-            { id: "feriado", label: "Feriados" },
-          ] as const
-        ).map((opt) => (
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setCategoryFilter("todos")}
+          className={`rounded-xl px-3.5 py-1.5 text-xs font-bold border transition-colors cursor-pointer ${
+            categoryFilter === "todos"
+              ? "bg-slate-900 text-white border-slate-900"
+              : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+          }`}
+        >
+          Todos
+        </button>
+        {categories.map((cat) => (
           <button
-            key={opt.id}
+            key={cat.key}
             type="button"
-            onClick={() => setCategoryFilter(opt.id)}
-            className={`rounded-xl px-3.5 py-1.5 text-xs font-bold border transition-colors cursor-pointer ${
-              categoryFilter === opt.id
+            onClick={() => setCategoryFilter(cat.key)}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold border transition-colors cursor-pointer ${
+              categoryFilter === cat.key
                 ? "bg-slate-900 text-white border-slate-900"
                 : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
             }`}
           >
-            {opt.label}
+            <span
+              className={`h-2 w-2 rounded-full ${
+                (COLOR_STYLES[cat.color] ?? COLOR_STYLES.indigo).dot
+              }`}
+            />
+            {cat.label}
           </button>
         ))}
+        {canManageCategories && (
+          <button
+            type="button"
+            onClick={() => setCategoriesModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold border border-dashed border-slate-300 text-slate-600 hover:border-indigo-400 hover:text-indigo-700 bg-white cursor-pointer"
+          >
+            <Settings2 className="h-3.5 w-3.5" />
+            Gerenciar categorias
+          </button>
+        )}
       </div>
 
       {/* Main Split: Calendar Grid (8 cols) + Selected Day / Month Agenda (4 cols) */}
@@ -563,8 +842,7 @@ export function CalendarModule() {
                             <span
                               key={ev.id}
                               className={`h-1.5 w-1.5 rounded-full ${
-                                (CATEGORY_META[ev.tipo] ?? CATEGORY_META.evento)
-                                  .dot
+                                getCategoryMeta(ev.tipo).dot
                               }`}
                             />
                           ))}
@@ -575,8 +853,7 @@ export function CalendarModule() {
                     {/* Desktop event pills inside day cell */}
                     <div className="hidden sm:flex flex-col gap-1 mt-1 w-full">
                       {dayEvents.slice(0, 2).map((ev) => {
-                        const meta =
-                          CATEGORY_META[ev.tipo] ?? CATEGORY_META.evento;
+                        const meta = getCategoryMeta(ev.tipo);
                         return (
                           <span
                             key={ev.id}
@@ -601,10 +878,14 @@ export function CalendarModule() {
 
           {/* Legend */}
           <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] font-semibold text-slate-600">
-            {(Object.keys(CATEGORY_META) as CalendarEventCategory[]).map((k) => (
-              <span key={k} className="inline-flex items-center gap-1.5">
-                <span className={`h-2.5 w-2.5 rounded-full ${CATEGORY_META[k].dot}`} />
-                {CATEGORY_META[k].label}
+            {categories.map((cat) => (
+              <span key={cat.key} className="inline-flex items-center gap-1.5">
+                <span
+                  className={`h-2.5 w-2.5 rounded-full ${
+                    (COLOR_STYLES[cat.color] ?? COLOR_STYLES.indigo).dot
+                  }`}
+                />
+                {cat.label}
               </span>
             ))}
           </div>
@@ -661,7 +942,7 @@ export function CalendarModule() {
           ) : (
             <div className="space-y-3 max-h-[540px] overflow-y-auto pr-1">
               {sidePanelEvents.map((ev) => {
-                const meta = CATEGORY_META[ev.tipo] ?? CATEGORY_META.evento;
+                const meta = getCategoryMeta(ev.tipo);
                 return (
                   <div
                     key={ev.id}
@@ -790,11 +1071,22 @@ export function CalendarModule() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Categoria
-                  </label>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-xs font-bold text-slate-700">
+                      Categoria
+                    </label>
+                    {canManageCategories && (
+                      <button
+                        type="button"
+                        onClick={() => setCategoriesModalOpen(true)}
+                        className="text-[11px] font-bold text-indigo-700 hover:underline cursor-pointer"
+                      >
+                        + Gerenciar
+                      </button>
+                    )}
+                  </div>
                   <select
                     value={tipo}
                     onChange={(e) =>
@@ -802,32 +1094,90 @@ export function CalendarModule() {
                     }
                     className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-900 bg-white"
                   >
-                    <option value="pedagogico">Pedagógico / Provas</option>
-                    <option value="reuniao">Reunião de Pais</option>
-                    <option value="evento">Evento / Passeio</option>
-                    <option value="financeiro">Financeiro</option>
-                    <option value="feriado">Feriado / Recesso</option>
+                    {categories.map((cat) => (
+                      <option key={cat.key} value={cat.key}>
+                        {cat.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Público
+                    Público (Grupo / Segmento)
                   </label>
                   <select
-                    value={publico}
-                    onChange={(e) => setPublico(e.target.value)}
+                    value={publicoGroup}
+                    onChange={(e) => {
+                      setPublicoGroup(e.target.value as PublicoGroupKey);
+                      setSelectedClassroomIds([]);
+                    }}
                     className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-900 bg-white"
                   >
-                    <option value="Todas as turmas">Todas as turmas</option>
-                    <option value="Infantil e Fund. I">Infantil e Fund. I</option>
-                    <option value="Fund. II e Médio">Fund. II e Médio</option>
-                    <option value="Professores">Somente Professores</option>
-                    <option value="Responsáveis Financeiros">
-                      Responsáveis Financeiros
-                    </option>
+                    {PUBLICO_GROUPS.map((g) => (
+                      <option key={g.key} value={g.key}>
+                        {g.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>
+
+              {activePublicoGroupMeta.supportsClassrooms && (
+                <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-800">
+                      Turmas de {activePublicoGroupMeta.label} (opcional)
+                    </span>
+                    {selectedClassroomIds.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedClassroomIds([])}
+                        className="text-[11px] font-bold text-indigo-700 hover:underline cursor-pointer"
+                      >
+                        Limpar seleção ({selectedClassroomIds.length})
+                      </button>
+                    )}
+                  </div>
+
+                  {filteredClassroomsForGroup.length === 0 ? (
+                    <p className="text-[11px] text-slate-500">
+                      Nenhuma turma cadastrada neste segmento — o evento irá
+                      para <strong>{activePublicoGroupMeta.label}</strong>.
+                    </p>
+                  ) : (
+                    <>
+                      <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto pr-1">
+                        {filteredClassroomsForGroup.map((cls) => {
+                          const checked = selectedClassroomIds.includes(cls.id);
+                          return (
+                            <button
+                              key={cls.id}
+                              type="button"
+                              onClick={() => toggleClassroomSelection(cls.id)}
+                              className={`rounded-lg px-2.5 py-1 text-xs font-bold border transition-colors cursor-pointer ${
+                                checked
+                                  ? "bg-indigo-600 text-white border-indigo-600"
+                                  : "bg-white text-slate-700 border-slate-300 hover:border-indigo-400"
+                              }`}
+                            >
+                              {cls.nome}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        {selectedClassroomIds.length === 0
+                          ? `Nenhuma turma selecionada: o evento vai para todas as turmas de ${activePublicoGroupMeta.label}.`
+                          : `${selectedClassroomIds.length} ${
+                              selectedClassroomIds.length === 1
+                                ? "turma selecionada"
+                                : "turmas selecionadas"
+                            }.`}
+                      </p>
+                    </>
+                  )}
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
@@ -859,6 +1209,124 @@ export function CalendarModule() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Manage Categories Modal */}
+      {categoriesModalOpen && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-2xl bg-white border border-slate-300 shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200">
+              <div className="flex items-center gap-2">
+                <Tag className="h-4 w-4 text-indigo-600" />
+                <h2 className="text-base font-extrabold text-slate-950">
+                  Categorias do Calendário
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCategoriesModalOpen(false)}
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <form onSubmit={handleAddCategory} className="space-y-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Nova categoria
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={newCatLabel}
+                      onChange={(e) => setNewCatLabel(e.target.value)}
+                      placeholder="Ex: Esportes, Conselho de Classe..."
+                      maxLength={48}
+                      className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                    />
+                    <button
+                      type="submit"
+                      disabled={savingCategories || !newCatLabel.trim()}
+                      className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 text-xs font-bold cursor-pointer disabled:opacity-50"
+                    >
+                      Adicionar
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    Cor da etiqueta
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    {(
+                      Object.keys(COLOR_STYLES) as CalendarCategoryColor[]
+                    ).map((colorKey) => (
+                      <button
+                        key={colorKey}
+                        type="button"
+                        onClick={() => setNewCatColor(colorKey)}
+                        title={COLOR_STYLES[colorKey].name}
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-bold border cursor-pointer ${
+                          newCatColor === colorKey
+                            ? "border-slate-900 ring-2 ring-slate-900/20 bg-slate-50 text-slate-900"
+                            : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                        }`}
+                      >
+                        <span
+                          className={`h-2.5 w-2.5 rounded-full ${COLOR_STYLES[colorKey].dot}`}
+                        />
+                        {COLOR_STYLES[colorKey].name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </form>
+
+              <div className="border-t border-slate-200 pt-3 space-y-2">
+                <p className="text-xs font-bold text-slate-700">
+                  Categorias existentes ({categories.length})
+                </p>
+                <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                  {categories.map((cat) => {
+                    const style =
+                      COLOR_STYLES[cat.color] ?? COLOR_STYLES.indigo;
+                    return (
+                      <div
+                        key={cat.key}
+                        className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className={`h-2.5 w-2.5 rounded-full shrink-0 ${style.dot}`}
+                          />
+                          <span className="text-xs font-bold text-slate-900 truncate">
+                            {cat.label}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={savingCategories || categories.length <= 1}
+                          onClick={() => handleDeleteCategory(cat)}
+                          title={
+                            categories.length <= 1
+                              ? "Mantenha pelo menos uma categoria"
+                              : `Excluir ${cat.label}`
+                          }
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-700 cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}

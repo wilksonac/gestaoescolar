@@ -11,12 +11,81 @@ export type PaymentMethod = "pix" | "boleto" | "cartao" | "dinheiro" | "transfer
 export type AnnouncementType = "comunicado" | "autorizacao";
 export type AuthorizationDecision = "autorizado" | "recusado";
 export type WhatsappDeliveryStatus = "entregue" | "lido" | "falha";
-export type CalendarEventCategory =
-  | "pedagogico"
-  | "financeiro"
-  | "reuniao"
-  | "evento"
-  | "feriado";
+export type CalendarEventCategory = string;
+
+export type CalendarCategoryColor =
+  | "indigo"
+  | "amber"
+  | "emerald"
+  | "teal"
+  | "rose"
+  | "purple"
+  | "sky"
+  | "orange";
+
+export interface CalendarCategoryItem {
+  key: string;
+  label: string;
+  color: CalendarCategoryColor;
+}
+
+export const DEFAULT_CALENDAR_CATEGORIES: CalendarCategoryItem[] = [
+  { key: "pedagogico", label: "Pedagógico", color: "indigo" },
+  { key: "reuniao", label: "Reunião", color: "amber" },
+  { key: "evento", label: "Evento", color: "emerald" },
+  { key: "financeiro", label: "Financeiro", color: "teal" },
+  { key: "feriado", label: "Feriado", color: "rose" },
+];
+
+const VALID_CATEGORY_COLORS = new Set<CalendarCategoryColor>([
+  "indigo",
+  "amber",
+  "emerald",
+  "teal",
+  "rose",
+  "purple",
+  "sky",
+  "orange",
+]);
+
+export function parseCalendarCategories(
+  raw: string | null | undefined
+): CalendarCategoryItem[] {
+  if (!raw) return DEFAULT_CALENDAR_CATEGORIES;
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.length === 0) {
+      return DEFAULT_CALENDAR_CATEGORIES;
+    }
+    const cleaned: CalendarCategoryItem[] = [];
+    const seen = new Set<string>();
+    for (const item of parsed) {
+      if (!item || typeof item !== "object") continue;
+      const key =
+        typeof item.key === "string"
+          ? item.key
+              .trim()
+              .toLowerCase()
+              .normalize("NFD")
+              .replace(/[\u0300-\u036f]/g, "")
+              .replace(/[^a-z0-9_-]+/g, "-")
+              .replace(/^-+|-+$/g, "")
+              .slice(0, 40)
+          : "";
+      const label =
+        typeof item.label === "string" ? item.label.trim().slice(0, 48) : "";
+      const color: CalendarCategoryColor = VALID_CATEGORY_COLORS.has(item.color)
+        ? item.color
+        : "indigo";
+      if (!key || !label || seen.has(key)) continue;
+      seen.add(key);
+      cleaned.push({ key, label, color });
+    }
+    return cleaned.length > 0 ? cleaned : DEFAULT_CALENDAR_CATEGORIES;
+  } catch {
+    return DEFAULT_CALENDAR_CATEGORIES;
+  }
+}
 export type OccurrenceCategory = "elogio" | "recado" | "atencao" | "ocorrencia";
 
 export interface CalendarEventRecord {
