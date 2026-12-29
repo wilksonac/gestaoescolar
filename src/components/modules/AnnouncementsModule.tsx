@@ -162,6 +162,13 @@ export function AnnouncementsModule() {
         ? "Escola inteira"
         : selectedRoom?.nome ?? "turma selecionada";
 
+    if (recipientCount === 0) {
+      const okZero = window.confirm(
+        `Atenção: o público selecionado (${targetLabel}) possui 0 alunos ativos no momento. Deseja publicar mesmo assim?`
+      );
+      if (!okZero) return;
+    }
+
     if (canal === "Portal + WhatsApp") {
       const confirmed = window.confirm(
         `Confirmar disparo via Portal + WhatsApp para ${recipientCount} família(s) (${targetLabel})?`

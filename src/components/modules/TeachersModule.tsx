@@ -397,7 +397,10 @@ export function TeachersModule() {
           </div>
           <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-semibold">
             <span className="rounded-md bg-emerald-50 text-emerald-700 px-2 py-0.5 border border-emerald-200">
-              {polivalenteCount} regentes polivalentes
+              {polivalenteCount}{" "}
+            {polivalenteCount === 1
+              ? "regente polivalente"
+              : "regentes polivalentes"}
             </span>
           </div>
         </div>

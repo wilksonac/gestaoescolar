@@ -220,22 +220,6 @@ export async function GET(
             ) / 10
           : 100;
 
-      let pedagogicalStatus: "atencao" | "destaque" | "regular" | "pendente" =
-        "pendente";
-      if (bimestreAverage === null) {
-        pedagogicalStatus = frequencyPct < 75 ? "atencao" : "pendente";
-      } else if (
-        bimestreAverage < 6.0 ||
-        lowGradesCount > 0 ||
-        frequencyPct < 75
-      ) {
-        pedagogicalStatus = "atencao";
-      } else if (bimestreAverage >= 8.0 && frequencyPct >= 90) {
-        pedagogicalStatus = "destaque";
-      } else {
-        pedagogicalStatus = "regular";
-      }
-
       let curriculumSubjects: string[] = [];
       if (s.classroom) {
         if (s.classroom.teachingModel === "disciplinas") {
@@ -255,6 +239,31 @@ export async function GET(
         if (curriculumSubjects.length === 0) {
           curriculumSubjects = ["Geral"];
         }
+      }
+
+      const allSubjectsEvaluated =
+        curriculumSubjects.length === 0 ||
+        validMedias.length >= curriculumSubjects.length;
+
+      let pedagogicalStatus: "atencao" | "destaque" | "regular" | "pendente" =
+        "pendente";
+      if (bimestreAverage === null) {
+        pedagogicalStatus =
+          totalClasses > 0 && frequencyPct < 75 ? "atencao" : "pendente";
+      } else if (
+        bimestreAverage < 6.0 ||
+        lowGradesCount > 0 ||
+        (totalClasses > 0 && frequencyPct < 75)
+      ) {
+        pedagogicalStatus = "atencao";
+      } else if (
+        bimestreAverage >= 8.0 &&
+        allSubjectsEvaluated &&
+        (totalClasses === 0 || frequencyPct >= 90)
+      ) {
+        pedagogicalStatus = "destaque";
+      } else {
+        pedagogicalStatus = "regular";
       }
 
       return {

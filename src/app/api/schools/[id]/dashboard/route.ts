@@ -135,7 +135,13 @@ export async function GET(
     // 2. Financial aggregation by competencia (latest month + chart)
     const byMonth = new Map<
       string,
-      { recebido: number; pendente: number; atrasado: number; previstoBase: number }
+      {
+        recebido: number;
+        pendente: number;
+        atrasado: number;
+        atrasadoOriginal: number;
+        previstoBase: number;
+      }
     >();
     const todayIso = getTodayBrazilIso();
     for (const inv of invoices) {
@@ -143,6 +149,7 @@ export async function GET(
         recebido: 0,
         pendente: 0,
         atrasado: 0,
+        atrasadoOriginal: 0,
         previstoBase: 0,
       };
       if (inv.status !== "cancelado") {
@@ -152,6 +159,7 @@ export async function GET(
       else if (inv.status === "atrasado") {
         const charges = calculateOverdueCharges(inv.valorFinal, inv.vencimento, "atrasado", todayIso);
         m.atrasado += charges.valorAtualizado;
+        m.atrasadoOriginal += inv.valorFinal;
       } else if (inv.status === "pendente") m.pendente += inv.valorFinal;
       byMonth.set(inv.competencia, m);
     }
@@ -162,7 +170,7 @@ export async function GET(
       const total = m.previstoBase;
       const emAberto = m.pendente + m.atrasado;
       const inadPct =
-        total > 0 ? Math.round((m.atrasado / total) * 1000) / 10 : 0;
+        total > 0 ? Math.round((m.atrasadoOriginal / total) * 1000) / 10 : 0;
       return {
         competencia: comp,
         month: formatCompetenciaLabel(comp).split("/")[0],
@@ -184,6 +192,7 @@ export async function GET(
       recebido: 0,
       pendente: 0,
       atrasado: 0,
+      atrasadoOriginal: 0,
       previstoBase: 0,
     };
     const latestPrevisto = latestStats.previstoBase;
@@ -192,9 +201,13 @@ export async function GET(
         ? Math.round((latestStats.recebido / latestPrevisto) * 1000) / 10
         : 0;
 
-    // Total delinquency across ALL competencias using the exact same principal base as Financeiro
+    // Total delinquency across ALL competencias using principal base so Recebido% + Inadimplencia% <= 100%
     const totalAtrasadoGeral = Array.from(byMonth.values()).reduce(
       (acc, m) => acc + m.atrasado,
+      0
+    );
+    const totalAtrasadoOriginalGeral = Array.from(byMonth.values()).reduce(
+      (acc, m) => acc + m.atrasadoOriginal,
       0
     );
     const totalPrevistoAteHoje = Array.from(byMonth.entries())
@@ -202,9 +215,9 @@ export async function GET(
       .reduce((acc, [, m]) => acc + m.previstoBase, 0);
     const latestInadimplenciaPct =
       totalPrevistoAteHoje > 0
-        ? Math.round((totalAtrasadoGeral / totalPrevistoAteHoje) * 1000) / 10
+        ? Math.round((totalAtrasadoOriginalGeral / totalPrevistoAteHoje) * 1000) / 10
         : latestPrevisto > 0
-        ? Math.round((totalAtrasadoGeral / latestPrevisto) * 1000) / 10
+        ? Math.round((totalAtrasadoOriginalGeral / latestPrevisto) * 1000) / 10
         : 0;
 
     // Overdue & open invoices for quick Pix table

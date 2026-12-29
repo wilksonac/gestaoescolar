@@ -195,11 +195,15 @@ export async function GET(
       (acc, i) => acc + (i.valorAtualizado ?? i.valorFinal),
       0
     );
+    const totalAtrasadoOriginal = overdueInvoices.reduce(
+      (acc, i) => acc + i.valorFinal,
+      0
+    );
     const totalPendente = pendingInvoices.reduce((acc, i) => acc + i.valorFinal, 0);
 
     const inadimplenciaPct =
       totalPrevisto > 0
-        ? Math.round((totalAtrasado / totalPrevisto) * 1000) / 10
+        ? Math.round((totalAtrasadoOriginal / totalPrevisto) * 1000) / 10
         : 0;
     const recebidoPct =
       totalPrevisto > 0

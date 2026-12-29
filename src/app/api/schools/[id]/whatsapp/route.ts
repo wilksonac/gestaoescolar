@@ -20,6 +20,7 @@ import {
   getActiveWhatsappProvider,
   sendWhatsappMessage,
 } from "@/lib/whatsappProvider";
+import { isValidPhoneBR } from "@/lib/masks";
 
 function normalizeDeliveryStatus(val: string): WhatsappDeliveryStatus {
   if (val === "lido" || val === "falha") return val;
@@ -92,7 +93,15 @@ export async function GET(
     const ruleByCode = new Map(rules.map((r) => [r.code, r]));
 
     const todayIso = getTodayBrazilIso();
-    const queue: WhatsappQueueItem[] = openInvoices.map((inv) => {
+    const queue: WhatsappQueueItem[] = openInvoices
+      .filter((inv) => {
+        const phone =
+          !inv.student.sameFinancialGuardian && inv.student.financialGuardianPhone
+            ? inv.student.financialGuardianPhone
+            : inv.student.guardianPhone;
+        return isValidPhoneBR(phone);
+      })
+      .map((inv) => {
       const recipientName =
         !inv.student.sameFinancialGuardian && inv.student.financialGuardianName
           ? inv.student.financialGuardianName
