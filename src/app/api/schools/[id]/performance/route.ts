@@ -6,6 +6,7 @@ import {
   normalizeBimestre,
   normalizeStage,
   normalizeStudentStatus,
+  parsePedagogicalCriteria,
 } from "@/lib/academic";
 import {
   requireSchoolAccess,
@@ -157,6 +158,14 @@ export async function GET(
       }),
     ]);
 
+    const schoolCriteriaRow = await prisma.school.findUnique({
+      where: { id: schoolId },
+      select: { pedagogicalCriteria: true },
+    });
+    const criteria = parsePedagogicalCriteria(
+      schoolCriteriaRow?.pedagogicalCriteria
+    );
+
     // Group grades by studentId
     const gradesByStudent = new Map<string, StudentGradeEntry[]>();
     for (const g of grades) {
@@ -207,7 +216,9 @@ export async function GET(
             ) / 10
           : null;
 
-      const lowGradesCount = validMedias.filter((m) => m < 6).length;
+      const lowGradesCount = validMedias.filter(
+        (m) => m < criteria.atencaoNotaMin
+      ).length;
 
       const att = attByStudent.get(s.id);
       const totalClasses = att?.total ?? 0;
@@ -249,17 +260,19 @@ export async function GET(
         "pendente";
       if (bimestreAverage === null) {
         pedagogicalStatus =
-          totalClasses > 0 && frequencyPct < 75 ? "atencao" : "pendente";
+          totalClasses > 0 && frequencyPct < criteria.atencaoFrequenciaMin
+            ? "atencao"
+            : "pendente";
       } else if (
-        bimestreAverage < 6.0 ||
+        bimestreAverage < criteria.atencaoNotaMin ||
         lowGradesCount > 0 ||
-        (totalClasses > 0 && frequencyPct < 75)
+        (totalClasses > 0 && frequencyPct < criteria.atencaoFrequenciaMin)
       ) {
         pedagogicalStatus = "atencao";
       } else if (
-        bimestreAverage >= 8.0 &&
-        allSubjectsEvaluated &&
-        (totalClasses === 0 || frequencyPct >= 90)
+        bimestreAverage >= criteria.destaqueNotaMin &&
+        (!criteria.exigirTodasDisciplinasDestaque || allSubjectsEvaluated) &&
+        (totalClasses === 0 || frequencyPct >= criteria.destaqueFrequenciaMin)
       ) {
         pedagogicalStatus = "destaque";
       } else {
@@ -356,6 +369,7 @@ export async function GET(
     return NextResponse.json({
       bimestre,
       bimestres: BIMESTRES,
+      criteria,
       kpis: {
         totalStudents: studentSummaries.length,
         evaluatedStudentsCount: allAvgs.length,
@@ -375,6 +389,39 @@ export async function GET(
     console.error("GET /api/schools/[id]/performance error:", error);
     return NextResponse.json(
       { error: "Erro ao carregar desempenho pedagógico." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PUT(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id: schoolId } = await context.params;
+    const access = await requireSchoolAccess(request, schoolId, {
+      roles: ["admin", "direcao"],
+      requiredFeature: "relatorios",
+      requiredPermission: "relatorios",
+    });
+    if ("error" in access) return access.error;
+
+    const body = await request.json();
+    const criteria = parsePedagogicalCriteria(
+      JSON.stringify(body.criteria ?? body)
+    );
+
+    await prisma.school.update({
+      where: { id: schoolId },
+      data: { pedagogicalCriteria: JSON.stringify(criteria) },
+    });
+
+    return NextResponse.json({ criteria });
+  } catch (error) {
+    console.error("PUT /api/schools/[id]/performance error:", error);
+    return NextResponse.json(
+      { error: "Erro ao salvar critérios pedagógicos." },
       { status: 500 }
     );
   }

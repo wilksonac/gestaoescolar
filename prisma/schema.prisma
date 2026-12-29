@@ -24,6 +24,7 @@ model School {
   logoUrl             String?
   primaryColor        String      @default("#4f46e5")
   calendarCategories  String?     // JSON: CalendarCategoryItem[]
+  pedagogicalCriteria String?     // JSON: PedagogicalCriteria
   createdAt           DateTime    @default(now())
   updatedAt           DateTime    @updatedAt
   classrooms          Classroom[]

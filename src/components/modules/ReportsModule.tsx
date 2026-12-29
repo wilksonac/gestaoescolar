@@ -9,13 +9,17 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Search,
+  Settings2,
   TrendingUp,
+  X,
 } from "lucide-react";
 import { useRole } from "@/context/RoleContext";
 import {
   BimestreOption,
   BIMESTRES,
+  DEFAULT_PEDAGOGICAL_CRITERIA,
   normalizeBimestre,
+  PedagogicalCriteria,
 } from "@/lib/academic";
 import type {
   ClassroomPerformanceSummary,
@@ -31,12 +35,20 @@ function formatScore(val: number | null): string {
 }
 
 export function ReportsModule() {
-  const { activeSchool, showToast } = useRole();
+  const { role, activeSchool, showToast } = useRole();
 
   const [bimestre, setBimestre] = useState<BimestreOption>(
     normalizeBimestre(activeSchool.bimestreAtual)
   );
   const [loading, setLoading] = useState<boolean>(true);
+  const [criteria, setCriteria] = useState<PedagogicalCriteria>(
+    DEFAULT_PEDAGOGICAL_CRITERIA
+  );
+  const [criteriaModalOpen, setCriteriaModalOpen] = useState<boolean>(false);
+  const [criteriaDraft, setCriteriaDraft] = useState<PedagogicalCriteria>(
+    DEFAULT_PEDAGOGICAL_CRITERIA
+  );
+  const [savingCriteria, setSavingCriteria] = useState<boolean>(false);
 
   const [kpis, setKpis] = useState({
     totalStudents: 0,
@@ -71,6 +83,9 @@ export function ReportsModule() {
         return;
       }
       const data = await res.json();
+      if (data.criteria) {
+        setCriteria(data.criteria);
+      }
       setKpis(
         data.kpis ?? {
           totalStudents: 0,
@@ -109,6 +124,43 @@ export function ReportsModule() {
       );
     });
   }, [students, classroomFilter, statusFilter, searchQuery]);
+
+  const openCriteriaModal = () => {
+    setCriteriaDraft(criteria);
+    setCriteriaModalOpen(true);
+  };
+
+  const handleSaveCriteria = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingCriteria(true);
+    try {
+      const res = await fetch(`/api/schools/${activeSchool.id}/performance`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ criteria: criteriaDraft }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        showToast(
+          "Erro ao salvar",
+          err.error ?? "Não foi possível salvar os critérios."
+        );
+        return;
+      }
+      const json = await res.json();
+      if (json.criteria) {
+        setCriteria(json.criteria);
+      }
+      setCriteriaModalOpen(false);
+      showToast(
+        "Critérios atualizados",
+        "A classificação de Destaque e Atenção foi recalculada."
+      );
+      await loadPerformance();
+    } finally {
+      setSavingCriteria(false);
+    }
+  };
 
   const handleExportPerformanceCsv = () => {
     if (filteredStudents.length === 0) return;
@@ -175,6 +227,16 @@ export function ReportsModule() {
             ))}
           </div>
           <div className="flex flex-wrap gap-2">
+            {role === "direcao" && (
+              <button
+                type="button"
+                onClick={openCriteriaModal}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-3 py-1.5 text-xs font-bold text-indigo-800 shadow-2xs cursor-pointer"
+              >
+                <Settings2 className="h-3.5 w-3.5" />
+                Critérios (Destaque / Atenção)
+              </button>
+            )}
             <button
               type="button"
               onClick={handleExportPerformanceCsv}
@@ -257,7 +319,8 @@ export function ReportsModule() {
             {kpis.attentionCount}
           </p>
           <p className="text-[11px] font-semibold text-rose-700 mt-1">
-            Nota &lt; 6,0 ou frequência &lt; 75% (clique p/ filtrar)
+            Nota &lt; {formatScore(criteria.atencaoNotaMin)} ou frequência &lt;{" "}
+            {criteria.atencaoFrequenciaMin}% (clique p/ filtrar)
           </p>
         </button>
 
@@ -282,7 +345,8 @@ export function ReportsModule() {
             {kpis.destaqueCount}
           </p>
           <p className="text-[11px] font-semibold text-emerald-700 mt-1">
-            Média ≥ 8,0 e frequência ≥ 90% (clique p/ filtrar)
+            Média ≥ {formatScore(criteria.destaqueNotaMin)} e frequência ≥{" "}
+            {criteria.destaqueFrequenciaMin}% (clique p/ filtrar)
           </p>
         </button>
       </div>
@@ -516,6 +580,179 @@ export function ReportsModule() {
           initialData={selectedStudent}
           onClose={() => setSelectedStudent(null)}
         />
+      )}
+
+      {/* Pedagogical Criteria Modal */}
+      {criteriaModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs">
+          <div className="w-full max-w-lg rounded-2xl bg-white border border-slate-300 shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
+              <div className="flex items-center gap-2">
+                <Settings2 className="h-5 w-5 text-indigo-600" />
+                <div>
+                  <h2 className="text-base font-extrabold text-slate-950">
+                    Critérios de Destaque & Atenção
+                  </h2>
+                  <p className="text-xs text-slate-600">
+                    Define automaticamente o selo de cada aluno em Relatórios e Boletins.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCriteriaModalOpen(false)}
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveCriteria} className="p-6 space-y-5">
+              <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-4 space-y-3">
+                <p className="text-xs font-extrabold uppercase tracking-wider text-rose-800 flex items-center gap-1.5">
+                  <AlertTriangle className="h-3.5 w-3.5" />
+                  Aluno em Atenção (abaixo dos limites)
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Nota mínima (0 a 10)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min="0"
+                      max="10"
+                      value={criteriaDraft.atencaoNotaMin}
+                      onChange={(e) =>
+                        setCriteriaDraft((prev) => ({
+                          ...prev,
+                          atencaoNotaMin: Number(e.target.value),
+                        }))
+                      }
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900"
+                    />
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      Média ou nota menor que isso entra em Atenção.
+                    </p>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Frequência mínima (%)
+                    </label>
+                    <input
+                      type="number"
+                      step="1"
+                      min="0"
+                      max="100"
+                      value={criteriaDraft.atencaoFrequenciaMin}
+                      onChange={(e) =>
+                        setCriteriaDraft((prev) => ({
+                          ...prev,
+                          atencaoFrequenciaMin: Number(e.target.value),
+                        }))
+                      }
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900"
+                    />
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      Frequência menor que isso entra em Atenção.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 space-y-3">
+                <p className="text-xs font-extrabold uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
+                  <Award className="h-3.5 w-3.5" />
+                  Aluno Destaque (igual ou acima dos limites)
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Média mínima (0 a 10)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min="0"
+                      max="10"
+                      value={criteriaDraft.destaqueNotaMin}
+                      onChange={(e) =>
+                        setCriteriaDraft((prev) => ({
+                          ...prev,
+                          destaqueNotaMin: Number(e.target.value),
+                        }))
+                      }
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Frequência mínima (%)
+                    </label>
+                    <input
+                      type="number"
+                      step="1"
+                      min="0"
+                      max="100"
+                      value={criteriaDraft.destaqueFrequenciaMin}
+                      onChange={(e) =>
+                        setCriteriaDraft((prev) => ({
+                          ...prev,
+                          destaqueFrequenciaMin: Number(e.target.value),
+                        }))
+                      }
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900"
+                    />
+                  </div>
+                </div>
+
+                <label className="flex items-start gap-2 pt-1 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={criteriaDraft.exigirTodasDisciplinasDestaque}
+                    onChange={(e) =>
+                      setCriteriaDraft((prev) => ({
+                        ...prev,
+                        exigirTodasDisciplinasDestaque: e.target.checked,
+                      }))
+                    }
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-600"
+                  />
+                  <span className="text-xs font-semibold text-slate-700">
+                    Exigir todas as disciplinas da grade avaliadas no bimestre para receber o selo Destaque
+                  </span>
+                </label>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setCriteriaDraft(DEFAULT_PEDAGOGICAL_CRITERIA)}
+                  className="text-xs font-bold text-slate-600 hover:text-slate-900 underline cursor-pointer"
+                >
+                  Restaurar padrão (6,0 / 75% e 8,0 / 90%)
+                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setCriteriaModalOpen(false)}
+                    className="rounded-xl px-4 py-2 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingCriteria}
+                    className="rounded-xl px-5 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 cursor-pointer disabled:opacity-50"
+                  >
+                    {savingCriteria ? "Salvando..." : "Salvar Critérios"}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );

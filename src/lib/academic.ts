@@ -86,6 +86,90 @@ export function parseCalendarCategories(
     return DEFAULT_CALENDAR_CATEGORIES;
   }
 }
+
+export interface PedagogicalCriteria {
+  atencaoNotaMin: number; // abaixo disso = atenção (padrão 6.0)
+  atencaoFrequenciaMin: number; // abaixo disso = atenção (padrão 75)
+  destaqueNotaMin: number; // igual ou acima = destaque (padrão 8.0)
+  destaqueFrequenciaMin: number; // igual ou acima = destaque (padrão 90)
+  exigirTodasDisciplinasDestaque: boolean; // padrão true
+}
+
+export const DEFAULT_PEDAGOGICAL_CRITERIA: PedagogicalCriteria = {
+  atencaoNotaMin: 6.0,
+  atencaoFrequenciaMin: 75,
+  destaqueNotaMin: 8.0,
+  destaqueFrequenciaMin: 90,
+  exigirTodasDisciplinasDestaque: true,
+};
+
+function clampNum(val: unknown, min: number, max: number, fallback: number, decimals = 1): number {
+  const n = typeof val === "number" ? val : typeof val === "string" ? Number(val.replace(",", ".")) : NaN;
+  if (!Number.isFinite(n)) return fallback;
+  const clamped = Math.min(max, Math.max(min, n));
+  const factor = Math.pow(10, decimals);
+  return Math.round(clamped * factor) / factor;
+}
+
+export function parsePedagogicalCriteria(
+  raw: string | null | undefined
+): PedagogicalCriteria {
+  if (!raw) return DEFAULT_PEDAGOGICAL_CRITERIA;
+  try {
+    const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+    if (!parsed || typeof parsed !== "object") {
+      return DEFAULT_PEDAGOGICAL_CRITERIA;
+    }
+    const atencaoNotaMin = clampNum(
+      parsed.atencaoNotaMin,
+      0,
+      10,
+      DEFAULT_PEDAGOGICAL_CRITERIA.atencaoNotaMin,
+      1
+    );
+    const destaqueNotaMin = Math.max(
+      atencaoNotaMin,
+      clampNum(
+        parsed.destaqueNotaMin,
+        0,
+        10,
+        DEFAULT_PEDAGOGICAL_CRITERIA.destaqueNotaMin,
+        1
+      )
+    );
+    const atencaoFrequenciaMin = clampNum(
+      parsed.atencaoFrequenciaMin,
+      0,
+      100,
+      DEFAULT_PEDAGOGICAL_CRITERIA.atencaoFrequenciaMin,
+      0
+    );
+    const destaqueFrequenciaMin = Math.max(
+      atencaoFrequenciaMin,
+      clampNum(
+        parsed.destaqueFrequenciaMin,
+        0,
+        100,
+        DEFAULT_PEDAGOGICAL_CRITERIA.destaqueFrequenciaMin,
+        0
+      )
+    );
+    const exigirTodasDisciplinasDestaque =
+      typeof parsed.exigirTodasDisciplinasDestaque === "boolean"
+        ? parsed.exigirTodasDisciplinasDestaque
+        : DEFAULT_PEDAGOGICAL_CRITERIA.exigirTodasDisciplinasDestaque;
+
+    return {
+      atencaoNotaMin,
+      atencaoFrequenciaMin,
+      destaqueNotaMin,
+      destaqueFrequenciaMin,
+      exigirTodasDisciplinasDestaque,
+    };
+  } catch {
+    return DEFAULT_PEDAGOGICAL_CRITERIA;
+  }
+}
 export type OccurrenceCategory = "elogio" | "recado" | "atencao" | "ocorrencia";
 
 export interface CalendarEventRecord {
