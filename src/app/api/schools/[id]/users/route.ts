@@ -132,11 +132,19 @@ export async function POST(
       );
     }
 
+    if (body.role === "professor") {
+      return NextResponse.json(
+        {
+          error:
+            "Professores devem ser cadastrados pelo módulo Professores, que cria automaticamente o acesso.",
+        },
+        { status: 400 }
+      );
+    }
+
     // Global "admin" cannot be created through school user management
     const role =
-      body.role === "direcao" ||
-      body.role === "professor" ||
-      body.role === "responsavel"
+      body.role === "direcao" || body.role === "responsavel"
         ? body.role
         : "direcao";
 

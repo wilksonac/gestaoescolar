@@ -101,6 +101,43 @@ export async function PATCH(
       },
     });
 
+    // Keep linked professor user account in sync (nome, email, cargo, ativo)
+    const oldEmail = existing.email?.trim().toLowerCase() || null;
+    const newEmail = updated.email?.trim().toLowerCase() || null;
+    const linkedUser = oldEmail
+      ? await prisma.user.findFirst({
+          where: { schoolId, role: "professor", email: oldEmail },
+        })
+      : await prisma.user.findFirst({
+          where: { schoolId, role: "professor", nome: existing.nome },
+        });
+
+    if (linkedUser) {
+      let emailToSave = linkedUser.email;
+      if (newEmail && newEmail !== linkedUser.email) {
+        const emailTaken = await prisma.user.findUnique({
+          where: { email: newEmail },
+          select: { id: true },
+        });
+        if (!emailTaken) {
+          emailToSave = newEmail;
+        }
+      }
+      await prisma.user.update({
+        where: { id: linkedUser.id },
+        data: {
+          nome: updated.nome,
+          email: emailToSave,
+          cargo:
+            updated.formacao ||
+            (updated.tipoAtuacao === "polivalente"
+              ? "Professor Polivalente"
+              : "Professor de Disciplinas"),
+          ativo: updated.status === "ativo",
+        },
+      });
+    }
+
     // If the teacher's name changed, keep classroom references in sync
     if (nome !== existing.nome) {
       const oldLower = existing.nome.trim().toLowerCase();
@@ -189,6 +226,21 @@ export async function DELETE(
     }
 
     await prisma.teacher.delete({ where: { id: teacherId } });
+
+    // Remove linked professor user account to avoid orphan credentials
+    const existingEmail = existing.email?.trim().toLowerCase() || null;
+    const linkedUserToDelete = existingEmail
+      ? await prisma.user.findFirst({
+          where: { schoolId, role: "professor", email: existingEmail },
+          select: { id: true },
+        })
+      : await prisma.user.findFirst({
+          where: { schoolId, role: "professor", nome: existing.nome },
+          select: { id: true },
+        });
+    if (linkedUserToDelete) {
+      await prisma.user.delete({ where: { id: linkedUserToDelete.id } });
+    }
 
     await recordAuditLog({
       schoolId,

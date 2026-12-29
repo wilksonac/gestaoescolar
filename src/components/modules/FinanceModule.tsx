@@ -1098,6 +1098,7 @@ export function FinanceModule() {
                 </label>
                 <input
                   type="date"
+                  max={getTodayBrazilIso()}
                   value={payConfirmDate}
                   onChange={(e) => setPayConfirmDate(e.target.value)}
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-900 focus:border-emerald-600 focus:outline-none"
@@ -1150,6 +1151,14 @@ export function FinanceModule() {
                   type="button"
                   disabled={saving}
                   onClick={async () => {
+                    const todayIso = getTodayBrazilIso();
+                    if (!payConfirmDate || payConfirmDate > todayIso) {
+                      showToast(
+                        "Data inválida",
+                        "A data do pagamento não pode ser futura."
+                      );
+                      return;
+                    }
                     const target = payConfirmInvoice;
                     setPayConfirmInvoice(null);
                     await markAsPaid(target, payConfirmMethod, payConfirmDate);

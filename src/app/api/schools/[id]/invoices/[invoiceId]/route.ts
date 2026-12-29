@@ -51,16 +51,31 @@ export async function PATCH(
     let observacaoUpdate: string | null | undefined = undefined;
 
     if (nextStatus === "pago") {
+      const todayIso = getTodayBrazilIso();
       formaPagamento =
         normalizePaymentMethod(body.formaPagamento) ??
         normalizePaymentMethod(existing.formaPagamento) ??
         "dinheiro";
-      pagoEm =
+      const resolvedPagoEm =
         typeof body.pagoEm === "string" && body.pagoEm.trim()
           ? body.pagoEm.trim()
-          : existing.pagoEm ?? getTodayBrazilIso();
+          : existing.pagoEm ?? todayIso;
+
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(resolvedPagoEm)) {
+        return NextResponse.json(
+          { error: "Data de pagamento inválida. Utilize o formato AAAA-MM-DD." },
+          { status: 400 }
+        );
+      }
+      if (resolvedPagoEm > todayIso) {
+        return NextResponse.json(
+          { error: "A data do pagamento não pode ser futura." },
+          { status: 400 }
+        );
+      }
+      pagoEm = resolvedPagoEm;
       if (existing.status !== "pago" && body.observacao === undefined) {
-        observacaoUpdate = `Baixa confirmada por ${access.user.nome} em ${pagoEm}`;
+        observacaoUpdate = `Baixa confirmada por ${access.user.nome} em ${resolvedPagoEm}`;
       }
     } else if (nextStatus === "pendente" || nextStatus === "atrasado") {
       formaPagamento = null;
