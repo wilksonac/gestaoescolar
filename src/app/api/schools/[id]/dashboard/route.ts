@@ -168,7 +168,14 @@ export async function GET(
       };
     });
 
-    const latestMonthKey = sortedMonths[sortedMonths.length - 1] ?? "2026-12";
+    const currentComp = todayIso.slice(0, 7);
+    const monthsUpToCurrent = sortedMonths.filter((m) => m <= currentComp);
+    const latestMonthKey =
+      (byMonth.has(currentComp)
+        ? currentComp
+        : monthsUpToCurrent[monthsUpToCurrent.length - 1]) ??
+      sortedMonths[sortedMonths.length - 1] ??
+      currentComp;
     const latestStats = byMonth.get(latestMonthKey) ?? {
       recebido: 0,
       pendente: 0,
@@ -180,9 +187,20 @@ export async function GET(
       latestPrevisto > 0
         ? Math.round((latestStats.recebido / latestPrevisto) * 1000) / 10
         : 0;
+
+    // Total delinquency across ALL competencias (so overdue from past months never shows R$ 0)
+    const totalAtrasadoGeral = Array.from(byMonth.values()).reduce(
+      (acc, m) => acc + m.atrasado,
+      0
+    );
+    const totalPrevistoAteHoje = Array.from(byMonth.entries())
+      .filter(([comp]) => comp <= currentComp)
+      .reduce((acc, [, m]) => acc + m.recebido + m.pendente + m.atrasado, 0);
     const latestInadimplenciaPct =
-      latestPrevisto > 0
-        ? Math.round((latestStats.atrasado / latestPrevisto) * 1000) / 10
+      totalPrevistoAteHoje > 0
+        ? Math.round((totalAtrasadoGeral / totalPrevistoAteHoje) * 1000) / 10
+        : latestPrevisto > 0
+        ? Math.round((totalAtrasadoGeral / latestPrevisto) * 1000) / 10
         : 0;
 
     // Overdue & open invoices for quick Pix table
@@ -201,12 +219,19 @@ export async function GET(
           !inv.student.sameFinancialGuardian && inv.student.financialGuardianPhone
             ? inv.student.financialGuardianPhone
             : inv.student.guardianPhone;
+        const charges = calculateOverdueCharges(
+          inv.valorFinal,
+          inv.vencimento,
+          inv.status,
+          todayIso
+        );
         return {
           id: inv.id,
           responsavel,
           aluno: inv.student.nome,
           turma: inv.student.classroom?.nome ?? "Sem turma",
-          valor: inv.valorFinal,
+          valor:
+            inv.status === "atrasado" ? charges.valorAtualizado : inv.valorFinal,
           vencimento: inv.vencimento,
           status: inv.status,
           alreadySentWhatsapp: sentInvoiceIds.has(inv.id),
@@ -349,7 +374,7 @@ export async function GET(
         latestRecebido: latestStats.recebido,
         latestPrevisto,
         latestRecebidoPct,
-        latestAtrasado: latestStats.atrasado,
+        latestAtrasado: Math.round(totalAtrasadoGeral * 100) / 100,
         latestInadimplenciaPct,
         overdueCount,
         overallFrequencyPct,
