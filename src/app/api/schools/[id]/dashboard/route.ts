@@ -398,6 +398,8 @@ export async function GET(
         latestPrevisto,
         latestRecebidoPct,
         latestAtrasado: Math.round(totalAtrasadoGeral * 100) / 100,
+        latestEncargosAtraso:
+          Math.round((totalAtrasadoGeral - totalAtrasadoOriginalGeral) * 100) / 100,
         latestInadimplenciaPct,
         overdueCount,
         overallFrequencyPct,

@@ -199,6 +199,8 @@ export async function GET(
       (acc, i) => acc + i.valorFinal,
       0
     );
+    const totalEncargosAtraso =
+      Math.round((totalAtrasado - totalAtrasadoOriginal) * 100) / 100;
     const totalPendente = pendingInvoices.reduce((acc, i) => acc + i.valorFinal, 0);
 
     const inadimplenciaPct =
@@ -217,6 +219,7 @@ export async function GET(
         totalPrevisto,
         totalRecebido,
         totalAtrasado,
+        totalEncargosAtraso,
         totalPendente,
         inadimplenciaPct,
         recebidoPct,

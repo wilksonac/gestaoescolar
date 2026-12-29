@@ -34,6 +34,7 @@ interface DashboardData {
     latestPrevisto: number;
     latestRecebidoPct: number;
     latestAtrasado: number;
+    latestEncargosAtraso?: number;
     latestInadimplenciaPct: number;
     overdueCount: number;
     overallFrequencyPct: number | null;
@@ -413,6 +414,9 @@ export function DirectionDashboard() {
               {data.kpis.overdueCount}{" "}
               {data.kpis.overdueCount === 1 ? "cobrança" : "cobranças"} •{" "}
               {formatCurrency(data.kpis.latestAtrasado)} em atraso
+              {(data.kpis.latestEncargosAtraso ?? 0) > 0
+                ? ` (inclui ${formatCurrency(data.kpis.latestEncargosAtraso ?? 0)} multa/juros)`
+                : ""}
             </p>
             <div className="mt-3 pt-3 border-t border-slate-200/80">
               <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold bg-amber-100 text-amber-900">

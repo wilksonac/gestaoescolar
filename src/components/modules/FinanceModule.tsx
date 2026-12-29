@@ -82,6 +82,7 @@ export function FinanceModule() {
     totalPrevisto: 0,
     totalRecebido: 0,
     totalAtrasado: 0,
+    totalEncargosAtraso: 0,
     totalPendente: 0,
     inadimplenciaPct: 0,
     recebidoPct: 0,
@@ -541,6 +542,9 @@ export function FinanceModule() {
           <p className="text-[11px] font-semibold text-rose-700 mt-1">
             {kpis.inadimplenciaPct.toFixed(1).replace(".", ",")}% • {kpis.countAtrasado}{" "}
             {kpis.countAtrasado === 1 ? "cobrança" : "cobranças"}
+            {(kpis.totalEncargosAtraso ?? 0) > 0
+              ? ` (inclui ${formatBRL(kpis.totalEncargosAtraso)} multa/juros)`
+              : ""}
           </p>
         </button>
 
