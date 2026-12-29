@@ -160,7 +160,7 @@ export function StudentDeclarationsModal({
           </div>
 
           <p className="text-sm text-right pt-4">
-            {schoolCity.split("•")[0].trim()}, {todayLong}.
+            Emitido em {todayLong}.
           </p>
 
           <div className="pt-12 flex flex-col items-center">

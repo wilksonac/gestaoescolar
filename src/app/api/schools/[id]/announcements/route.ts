@@ -97,11 +97,15 @@ export async function GET(
       : announcements;
 
     const result: AnnouncementRecord[] = filteredAnnouncements.map((a) => {
-      const hasFrozenSnapshot = a.responses.length > 0;
       const recipients = a.targetClassroomId
         ? activeStudents.filter((s) => s.classroomId === a.targetClassroomId)
         : activeStudents;
       const recipientIds = new Set(recipients.map((r) => r.id));
+      // Only treat a.responses as a frozen publish snapshot if unread placeholder rows exist or cover all recipients
+      const hasFrozenSnapshot =
+        a.responses.length > 0 &&
+        (a.responses.some((r) => r.readAt === null) ||
+          a.responses.length >= recipients.length);
 
       const validResponses = hasFrozenSnapshot
         ? a.responses

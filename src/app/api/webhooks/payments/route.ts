@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getTodayBrazilIso } from "@/lib/academic";
 import { getClientIp, recordAuditLog } from "@/lib/security";
 
 function verifyWebhookSecret(request: Request): boolean {
@@ -91,7 +92,7 @@ export async function POST(request: Request) {
         ? paymentObj.paymentDate.trim().slice(0, 10)
         : typeof paymentObj.paidAt === "string" && paymentObj.paidAt.trim()
         ? paymentObj.paidAt.trim().slice(0, 10)
-        : new Date().toISOString().slice(0, 10);
+        : getTodayBrazilIso();
 
     const formaPagamento = mapPaymentMethod(
       paymentObj.billingType ?? paymentObj.paymentMethod

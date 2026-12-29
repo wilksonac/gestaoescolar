@@ -618,7 +618,18 @@ export function TeachersModule() {
                   {/* Assigned Classrooms */}
                   <div className="pt-2 border-t border-slate-100">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-                      Alocação em turmas ({t.assignedClassrooms.length})
+                      {(() => {
+                        const uniqueRooms = new Set(
+                          t.assignedClassrooms.map((a) => a.classroomId)
+                        ).size;
+                        return `${uniqueRooms} ${
+                          uniqueRooms === 1 ? "turma" : "turmas"
+                        } • ${t.assignedClassrooms.length} ${
+                          t.assignedClassrooms.length === 1
+                            ? "vínculo"
+                            : "vínculos"
+                        }`;
+                      })()}
                     </p>
                     {t.assignedClassrooms.length === 0 ? (
                       <p className="text-xs text-slate-500 italic">
