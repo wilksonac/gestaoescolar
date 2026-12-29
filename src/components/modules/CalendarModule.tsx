@@ -85,6 +85,65 @@ function formatDateBR(iso: string): string {
   return `${d}/${m}/${y}`;
 }
 
+function getEasterSunday(year: number): Date {
+  // Anonymous Gregorian algorithm (Meeus/Jones/Butcher)
+  const a = year % 19;
+  const b = Math.floor(year / 100);
+  const c = year % 100;
+  const d = Math.floor(b / 4);
+  const e = b % 4;
+  const f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4);
+  const k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31) - 1;
+  const day = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(year, month, day);
+}
+
+function addDaysIso(base: Date, offsetDays: number): string {
+  const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + offsetDays);
+  return toIsoDate(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
+function getBrazilNationalHolidays(
+  year: number,
+  schoolId: string
+): CalendarEventRecord[] {
+  const easter = getEasterSunday(year);
+  const items: { iso: string; titulo: string; detalhe: string }[] = [
+    { iso: `${year}-01-01`, titulo: "Confraternização Universal", detalhe: "Feriado Nacional" },
+    { iso: addDaysIso(easter, -48), titulo: "Segunda de Carnaval", detalhe: "Ponto Facultativo Nacional" },
+    { iso: addDaysIso(easter, -47), titulo: "Carnaval", detalhe: "Ponto Facultativo Nacional" },
+    { iso: addDaysIso(easter, -2), titulo: "Sexta-Feira Santa", detalhe: "Feriado Nacional" },
+    { iso: toIsoDate(easter.getFullYear(), easter.getMonth(), easter.getDate()), titulo: "Páscoa", detalhe: "Data Comemorativa Nacional" },
+    { iso: `${year}-04-21`, titulo: "Tiradentes", detalhe: "Feriado Nacional" },
+    { iso: `${year}-05-01`, titulo: "Dia do Trabalho", detalhe: "Feriado Nacional" },
+    { iso: addDaysIso(easter, 60), titulo: "Corpus Christi", detalhe: "Ponto Facultativo Nacional" },
+    { iso: `${year}-09-07`, titulo: "Independência do Brasil", detalhe: "Feriado Nacional" },
+    { iso: `${year}-10-12`, titulo: "Nossa Senhora Aparecida", detalhe: "Feriado Nacional" },
+    { iso: `${year}-11-02`, titulo: "Finados", detalhe: "Feriado Nacional" },
+    { iso: `${year}-11-15`, titulo: "Proclamação da República", detalhe: "Feriado Nacional" },
+    { iso: `${year}-11-20`, titulo: "Dia da Consciência Negra", detalhe: "Feriado Nacional" },
+    { iso: `${year}-12-25`, titulo: "Natal", detalhe: "Feriado Nacional" },
+  ];
+
+  return items.map((item) => ({
+    id: `holiday-br-${item.iso}`,
+    schoolId,
+    titulo: item.titulo,
+    data: item.iso,
+    horario: "Dia inteiro",
+    tipo: "feriado",
+    publico: "Toda a escola",
+    detalhe: item.detalhe,
+    createdBy: "Calendário Nacional",
+  }));
+}
+
 export function CalendarModule() {
   const { role, activeSchool, showToast } = useRole();
 
@@ -133,8 +192,22 @@ export function CalendarModule() {
     loadEvents();
   }, [loadEvents]);
 
+  const allEvents = useMemo(() => {
+    const customHolidayDates = new Set(
+      events.filter((ev) => ev.tipo === "feriado").map((ev) => ev.data)
+    );
+    const years = [viewYear - 1, viewYear, viewYear + 1];
+    const nationalHolidays = years
+      .flatMap((y) => getBrazilNationalHolidays(y, activeSchool.id))
+      .filter((h) => !customHolidayDates.has(h.data));
+
+    return [...events, ...nationalHolidays].sort((a, b) =>
+      a.data.localeCompare(b.data)
+    );
+  }, [events, viewYear, activeSchool.id]);
+
   const filteredEvents = useMemo(() => {
-    return events.filter((ev) => {
+    return allEvents.filter((ev) => {
       if (categoryFilter !== "todos" && ev.tipo !== categoryFilter) {
         return false;
       }
@@ -146,7 +219,7 @@ export function CalendarModule() {
       }
       return true;
     });
-  }, [events, categoryFilter, role]);
+  }, [allEvents, categoryFilter, role]);
 
   // Index events by YYYY-MM-DD
   const eventsByDate = useMemo(() => {
@@ -607,7 +680,7 @@ export function CalendarModule() {
                         </span>
                       </div>
 
-                      {canDelete && (
+                      {canDelete && !ev.id.startsWith("holiday-br-") && (
                         <button
                           type="button"
                           onClick={(e) => {
