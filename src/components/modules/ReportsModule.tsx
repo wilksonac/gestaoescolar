@@ -40,8 +40,9 @@ export function ReportsModule() {
 
   const [kpis, setKpis] = useState({
     totalStudents: 0,
+    evaluatedStudentsCount: 0,
     schoolAverage: null as number | null,
-    overallFrequencyPct: 100,
+    overallFrequencyPct: null as number | null,
     attentionCount: 0,
     destaqueCount: 0,
   });
@@ -73,8 +74,9 @@ export function ReportsModule() {
       setKpis(
         data.kpis ?? {
           totalStudents: 0,
+          evaluatedStudentsCount: 0,
           schoolAverage: null,
-          overallFrequencyPct: 100,
+          overallFrequencyPct: null,
           attentionCount: 0,
           destaqueCount: 0,
         }
@@ -200,10 +202,14 @@ export function ReportsModule() {
             <TrendingUp className="h-4 w-4 text-indigo-600" />
           </div>
           <p className="text-2xl font-extrabold text-slate-950 mt-2">
-            {formatScore(kpis.schoolAverage)}
+            {loading ? "..." : formatScore(kpis.schoolAverage)}
           </p>
           <p className="text-[11px] font-semibold text-slate-600 mt-1">
-            {kpis.totalStudents} alunos ativos avaliados
+            {loading
+              ? "Carregando..."
+              : `${kpis.evaluatedStudentsCount} de ${kpis.totalStudents} ${
+                  kpis.totalStudents === 1 ? "aluno" : "alunos"
+                } com média`}
           </p>
         </div>
 
@@ -215,10 +221,18 @@ export function ReportsModule() {
             <ClipboardCheck className="h-4 w-4 text-emerald-600" />
           </div>
           <p className="text-2xl font-extrabold text-slate-950 mt-2">
-            {kpis.overallFrequencyPct.toFixed(1).replace(".", ",")}%
+            {loading
+              ? "..."
+              : kpis.overallFrequencyPct !== null
+              ? `${kpis.overallFrequencyPct.toFixed(1).replace(".", ",")}%`
+              : "—"}
           </p>
           <p className="text-[11px] font-semibold text-slate-600 mt-1">
-            Consolidado das chamadas registradas
+            {loading
+              ? "Carregando..."
+              : kpis.overallFrequencyPct !== null
+              ? "Consolidado das chamadas registradas"
+              : "Sem chamadas registradas ainda"}
           </p>
         </div>
 
@@ -312,7 +326,8 @@ export function ReportsModule() {
                     {c.nome}
                   </p>
                   <p className="text-[11px] text-slate-500 truncate">
-                    {c.studentsCount} alunos • {c.turno}
+                    {c.studentsCount}{" "}
+                    {c.studentsCount === 1 ? "aluno" : "alunos"} • {c.turno}
                   </p>
                   <div className="mt-2.5 flex items-baseline justify-between">
                     <span
@@ -327,7 +342,9 @@ export function ReportsModule() {
                       {formatScore(c.averageGrade)}
                     </span>
                     <span className="text-[11px] font-bold text-slate-600">
-                      {c.frequencyPct.toFixed(0)}% freq.
+                      {c.frequencyPct === null
+                        ? "Sem chamadas"
+                        : `${c.frequencyPct.toFixed(0)}% freq.`}
                     </span>
                   </div>
                   {c.attentionCount > 0 && (

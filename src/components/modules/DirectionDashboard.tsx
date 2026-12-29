@@ -95,7 +95,7 @@ interface DashboardData {
     turno: string;
     alunos: number;
     capacidade: number;
-    frequencia: number;
+    frequencia: number | null;
     docente: string;
   }[];
 }
@@ -904,7 +904,12 @@ export function DirectionDashboard() {
               </button>
             </div>
             <div className="space-y-3">
-              {data.upcomingEvents.map((ev) => (
+              {data.upcomingEvents.length === 0 ? (
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-5 text-center text-xs text-slate-500">
+                  Nenhum evento agendado nos próximos dias.
+                </div>
+              ) : (
+                data.upcomingEvents.map((ev) => (
                 <div
                   key={ev.id}
                   className="flex items-center gap-3 rounded-xl p-2.5 bg-slate-50/70 border border-slate-200/80 hover:bg-slate-100/70 transition-colors"
@@ -930,7 +935,8 @@ export function DirectionDashboard() {
                     </p>
                   </div>
                 </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
         )}
@@ -975,11 +981,20 @@ export function DirectionDashboard() {
                     </p>
                   </div>
                   <div className="text-right">
-                    <p className="text-xs font-extrabold text-emerald-700">
-                      {turma.frequencia.toFixed(1)}%
+                    <p
+                      className={`text-xs font-extrabold ${
+                        turma.frequencia === null
+                          ? "text-slate-400"
+                          : "text-emerald-700"
+                      }`}
+                    >
+                      {turma.frequencia === null
+                        ? "Sem chamadas"
+                        : `${turma.frequencia.toFixed(1)}%`}
                     </p>
                     <p className="text-[10px] font-semibold text-slate-600">
-                      {turma.alunos}/{turma.capacidade} alunos
+                      {turma.alunos}/{turma.capacidade}{" "}
+                      {turma.alunos === 1 ? "aluno" : "alunos"}
                     </p>
                   </div>
                 </div>

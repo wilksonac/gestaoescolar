@@ -20,6 +20,7 @@ import {
 import { useRole } from "@/context/RoleContext";
 import {
   formatCompetenciaLabel,
+  getTodayBrazilIso,
   InvoiceRecord,
   InvoiceStatus,
   PaymentMethod,
@@ -68,7 +69,7 @@ const PAYMENT_LABELS: Record<PaymentMethod, string> = {
 };
 
 export function FinanceModule() {
-  const { activeSchool, showToast } = useRole();
+  const { user, activeSchool, showToast } = useRole();
 
   const [competencia, setCompetencia] = useState<string>("2026-12");
   const [competencias, setCompetencias] = useState<string[]>([]);
@@ -99,8 +100,9 @@ export function FinanceModule() {
   const [payConfirmInvoice, setPayConfirmInvoice] = useState<InvoiceRecord | null>(null);
   const [payConfirmMethod, setPayConfirmMethod] = useState<PaymentMethod>("dinheiro");
   const [payConfirmDate, setPayConfirmDate] = useState<string>(() =>
-    new Date().toISOString().slice(0, 10)
+    getTodayBrazilIso()
   );
+  const [receiptInvoice, setReceiptInvoice] = useState<InvoiceRecord | null>(null);
   const [copiedPix, setCopiedPix] = useState<boolean>(false);
 
   const [batchModalOpen, setBatchModalOpen] = useState<boolean>(false);
@@ -773,16 +775,26 @@ export function FinanceModule() {
                           </>
                         )}
                         {inv.status === "pago" && (
-                          <button
-                            type="button"
-                            onClick={() => reopenInvoice(inv)}
-                            disabled={saving}
-                            title="Estornar / Reabrir cobrança"
-                            className="inline-flex items-center gap-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1.5 text-xs font-bold cursor-pointer disabled:opacity-50"
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setReceiptInvoice(inv)}
+                              title="Emitir recibo / comprovante em PDF"
+                              className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-2.5 py-1.5 text-xs font-bold cursor-pointer"
+                            >
+                              <span>Recibo</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => reopenInvoice(inv)}
+                              disabled={saving}
+                              title="Estornar / Reabrir cobrança"
+                              className="inline-flex items-center gap-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1.5 text-xs font-bold cursor-pointer disabled:opacity-50"
                           >
-                            <RotateCcw className="h-3.5 w-3.5" />
-                            <span>Reabrir</span>
-                          </button>
+                              <RotateCcw className="h-3.5 w-3.5" />
+                              <span>Reabrir</span>
+                            </button>
+                          </>
                         )}
                         <button
                           type="button"
@@ -1118,6 +1130,10 @@ export function FinanceModule() {
                 </div>
               </div>
 
+              <p className="text-[11px] text-slate-600 rounded-xl bg-slate-50 border border-slate-200 px-3 py-2">
+                Baixa registrada por <strong>{user?.nome ?? "Gestão"}</strong>. Caso necessário, você poderá estornar/reabrir posteriormente com registro de auditoria.
+              </p>
+
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
                 <button
                   type="button"
@@ -1139,6 +1155,96 @@ export function FinanceModule() {
                   Confirmar Baixa
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: RECIBO / COMPROVANTE IMPRIMÍVEL */}
+      {receiptInvoice && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs print:bg-white print:p-0">
+          <div className="report-card-printable w-full max-w-lg rounded-2xl bg-white border border-slate-300 shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 bg-slate-50 border-b border-slate-200 print:hidden">
+              <h2 className="text-sm font-extrabold text-slate-950">
+                Recibo de Pagamento
+              </h2>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="rounded-xl bg-indigo-600 hover:bg-indigo-700 px-3.5 py-1.5 text-xs font-bold text-white cursor-pointer"
+                >
+                  Imprimir / PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReceiptInvoice(null)}
+                  className="rounded-lg p-1 text-slate-500 hover:bg-slate-200 cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+            <div className="p-6 space-y-4 text-xs">
+              <div className="flex items-start justify-between border-b border-slate-200 pb-3">
+                <div>
+                  <p className="text-[10px] font-bold uppercase text-indigo-700">
+                    Comprovante Oficial de Quitação
+                  </p>
+                  <p className="text-base font-extrabold text-slate-950">
+                    {activeSchool.nome}
+                  </p>
+                </div>
+                <span className="rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-1 font-extrabold text-emerald-700">
+                  PAGO
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <p className="text-[10px] font-bold uppercase text-slate-500">Recibo nº</p>
+                  <p className="font-mono font-bold text-slate-900">
+                    #REC-{receiptInvoice.id.slice(-6).toUpperCase()}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase text-slate-500">Data do Pagamento</p>
+                  <p className="font-bold text-slate-900">{formatDateBR(receiptInvoice.pagoEm)}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase text-slate-500">Aluno</p>
+                  <p className="font-bold text-slate-900">{receiptInvoice.studentName}</p>
+                  <p className="text-[11px] text-slate-500">
+                    {receiptInvoice.classroomName ?? "Sem turma"} • Mat. {receiptInvoice.studentMatricula}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase text-slate-500">Responsável</p>
+                  <p className="font-bold text-slate-900">{receiptInvoice.financialGuardianName}</p>
+                </div>
+              </div>
+              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-1.5">
+                <div className="flex justify-between">
+                  <span className="text-slate-600">Referência:</span>
+                  <span className="font-bold text-slate-900">{receiptInvoice.descricao}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-600">Forma de pagamento:</span>
+                  <span className="font-bold text-slate-900 uppercase">
+                    {receiptInvoice.formaPagamento
+                      ? PAYMENT_LABELS[receiptInvoice.formaPagamento]
+                      : "Pix"}
+                  </span>
+                </div>
+                <div className="flex justify-between pt-1.5 border-t border-slate-200 text-sm">
+                  <span className="font-extrabold text-slate-900">Valor Pago:</span>
+                  <span className="font-extrabold text-emerald-700">
+                    {formatBRL(receiptInvoice.valorFinal)}
+                  </span>
+                </div>
+              </div>
+              {receiptInvoice.observacao && (
+                <p className="text-[11px] text-slate-500">{receiptInvoice.observacao}</p>
+              )}
             </div>
           </div>
         </div>

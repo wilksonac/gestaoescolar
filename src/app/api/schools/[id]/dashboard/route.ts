@@ -114,10 +114,10 @@ export async function GET(
 
     const classroomsSummary = classrooms.slice(0, 4).map((c) => {
       const att = classroomAttMap.get(c.id);
-      const freq =
+      const freq: number | null =
         att && att.total > 0
           ? Math.round((att.ok / att.total) * 1000) / 10
-          : 100;
+          : null;
       return {
         id: c.id,
         nome: c.nome,
@@ -135,7 +135,7 @@ export async function GET(
     // 2. Financial aggregation by competencia (latest month + chart)
     const byMonth = new Map<
       string,
-      { recebido: number; pendente: number; atrasado: number }
+      { recebido: number; pendente: number; atrasado: number; previstoBase: number }
     >();
     const todayIso = getTodayBrazilIso();
     for (const inv of invoices) {
@@ -143,7 +143,11 @@ export async function GET(
         recebido: 0,
         pendente: 0,
         atrasado: 0,
+        previstoBase: 0,
       };
+      if (inv.status !== "cancelado") {
+        m.previstoBase += inv.valorFinal;
+      }
       if (inv.status === "pago") m.recebido += inv.valorFinal;
       else if (inv.status === "atrasado") {
         const charges = calculateOverdueCharges(inv.valorFinal, inv.vencimento, "atrasado", todayIso);
@@ -155,7 +159,7 @@ export async function GET(
     const sortedMonths = Array.from(byMonth.keys()).sort();
     const monthlyRevenue = sortedMonths.slice(-6).map((comp) => {
       const m = byMonth.get(comp)!;
-      const total = m.recebido + m.pendente + m.atrasado;
+      const total = m.previstoBase;
       const emAberto = m.pendente + m.atrasado;
       const inadPct =
         total > 0 ? Math.round((m.atrasado / total) * 1000) / 10 : 0;
@@ -180,22 +184,22 @@ export async function GET(
       recebido: 0,
       pendente: 0,
       atrasado: 0,
+      previstoBase: 0,
     };
-    const latestPrevisto =
-      latestStats.recebido + latestStats.pendente + latestStats.atrasado;
+    const latestPrevisto = latestStats.previstoBase;
     const latestRecebidoPct =
       latestPrevisto > 0
         ? Math.round((latestStats.recebido / latestPrevisto) * 1000) / 10
         : 0;
 
-    // Total delinquency across ALL competencias (so overdue from past months never shows R$ 0)
+    // Total delinquency across ALL competencias using the exact same principal base as Financeiro
     const totalAtrasadoGeral = Array.from(byMonth.values()).reduce(
       (acc, m) => acc + m.atrasado,
       0
     );
     const totalPrevistoAteHoje = Array.from(byMonth.entries())
       .filter(([comp]) => comp <= currentComp)
-      .reduce((acc, [, m]) => acc + m.recebido + m.pendente + m.atrasado, 0);
+      .reduce((acc, [, m]) => acc + m.previstoBase, 0);
     const latestInadimplenciaPct =
       totalPrevistoAteHoje > 0
         ? Math.round((totalAtrasadoGeral / totalPrevistoAteHoje) * 1000) / 10
@@ -334,7 +338,9 @@ export async function GET(
     if (lowGradesCount > 0) {
       pendingActions.push({
         id: "act-grades",
-        titulo: `${lowGradesCount} notas abaixo da média (6,0) no ${school.bimestreAtual}`,
+        titulo: `${lowGradesCount} ${
+          lowGradesCount === 1 ? "nota" : "notas"
+        } abaixo da média (6,0) no ${school.bimestreAtual}`,
         detalhe:
           "Acompanhe os alunos em ponto de atenção e emita boletins no painel de Relatórios.",
         ctaLabel: "Ver Relatórios",

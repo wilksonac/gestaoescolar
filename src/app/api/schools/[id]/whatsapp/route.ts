@@ -4,6 +4,7 @@ import {
   calculateOverdueCharges,
   computeWhatsappDueRule,
   ensureSeedAcademicData,
+  generatePixPayload,
   getTodayBrazilIso,
   normalizeInvoiceStatus,
   renderWhatsappTemplate,
@@ -131,7 +132,15 @@ export async function GET(
           valor: charges.valorAtualizado,
           vencimento: inv.vencimento,
         }),
-        pixCopiaECola: inv.pixCopiaECola,
+        pixCopiaECola:
+          invoiceStatus === "atrasado" && charges.valorAtualizado > inv.valorFinal
+            ? generatePixPayload({
+                schoolName: school.nome,
+                valorFinal: charges.valorAtualizado,
+                competencia: inv.competencia,
+                txid: `ATR${inv.id.slice(-8).toUpperCase()}`,
+              })
+            : inv.pixCopiaECola,
       };
     });
 

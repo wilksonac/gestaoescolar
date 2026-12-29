@@ -50,7 +50,7 @@ function serializeInvoice(row: {
     financialGuardianPhone: string | null;
     classroom: { nome: string } | null;
   };
-}): InvoiceRecord {
+}, schoolName?: string): InvoiceRecord {
   const useSame = row.student.sameFinancialGuardian;
   const todayIso = getTodayBrazilIso();
   const normalizedStatus = normalizeInvoiceStatus(row.status);
@@ -89,7 +89,17 @@ function serializeInvoice(row: {
     status: effectiveStatus,
     formaPagamento: normalizePaymentMethod(row.formaPagamento),
     pagoEm: row.pagoEm,
-    pixCopiaECola: row.pixCopiaECola,
+    pixCopiaECola:
+      effectiveStatus === "atrasado" &&
+      charges.valorAtualizado > row.valorFinal &&
+      schoolName
+        ? generatePixPayload({
+            schoolName,
+            valorFinal: charges.valorAtualizado,
+            competencia: row.competencia,
+            txid: `ATR${row.id.slice(-8).toUpperCase()}`,
+          })
+        : row.pixCopiaECola,
     observacao: row.observacao,
     daysOverdue: charges.daysOverdue,
     multa: charges.multa,
@@ -171,7 +181,7 @@ export async function GET(
       orderBy: [{ status: "asc" }, { vencimento: "asc" }],
     });
 
-    const invoices = rows.map(serializeInvoice);
+    const invoices = rows.map((r) => serializeInvoice(r, access.school.nome));
 
     // Compute KPIs (ignoring cancelado for totals)
     const activeInvoices = invoices.filter((i) => i.status !== "cancelado");

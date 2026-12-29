@@ -55,7 +55,7 @@ export interface ClassroomPerformanceSummary {
   turno: string;
   studentsCount: number;
   averageGrade: number | null;
-  frequencyPct: number;
+  frequencyPct: number | null;
   attentionCount: number;
 }
 
@@ -297,14 +297,15 @@ export async function GET(
                 (avgs.reduce((acc, v) => acc + v, 0) / avgs.length) * 10
               ) / 10
             : null;
-        const frequencyPct =
-          classStudents.length > 0
+        const classWithAtt = classStudents.filter((st) => st.totalClasses > 0);
+        const frequencyPct: number | null =
+          classWithAtt.length > 0
             ? Math.round(
-                (classStudents.reduce((acc, st) => acc + st.frequencyPct, 0) /
-                  classStudents.length) *
+                (classWithAtt.reduce((acc, st) => acc + st.frequencyPct, 0) /
+                  classWithAtt.length) *
                   10
               ) / 10
-            : 100;
+            : null;
         const attentionCount = classStudents.filter(
           (st) => st.pedagogicalStatus === "atencao"
         ).length;
@@ -333,20 +334,22 @@ export async function GET(
           ) / 10
         : null;
 
-    const overallFrequencyPct =
-      studentSummaries.length > 0
-        ? Math.round(
-            (studentSummaries.reduce((acc, st) => acc + st.frequencyPct, 0) /
-              studentSummaries.length) *
-              10
-          ) / 10
-        : 100;
+    // Overall frequency from raw attendance records (matches Dashboard exactly!)
+    const totalAttRecords = attendance.length;
+    const okAttRecords = attendance.filter(
+      (a) => a.status === "presente" || a.status === "justificada"
+    ).length;
+    const overallFrequencyPct: number | null =
+      totalAttRecords > 0
+        ? Math.round((okAttRecords / totalAttRecords) * 1000) / 10
+        : null;
 
     return NextResponse.json({
       bimestre,
       bimestres: BIMESTRES,
       kpis: {
         totalStudents: studentSummaries.length,
+        evaluatedStudentsCount: allAvgs.length,
         schoolAverage,
         overallFrequencyPct,
         attentionCount: studentSummaries.filter(
